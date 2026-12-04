@@ -1,0 +1,135 @@
+import { useState } from 'react'
+import { Link } from 'react-router'
+import { useGet } from '../api.js'
+import { formatDay, formatFare, formatTime, formatWork } from '../format.js'
+import { Action, Pay, Sample } from '../parts.jsx'
+import { MyCabs } from './Cabs.jsx'
+import s from '../app.module.css'
+
+const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+const STEPS = { requested: 'Asked', accepted: 'Confirmed', riding: 'On the way', completed: 'Done' }
+
+export default function Trips() {
+  const trips = useGet('/bookings')
+  const rides = useGet('/rides/mine')
+  const cabs = useGet('/cabs')
+  const open = (trip) => trip.active || trip.payment === 'marked' || ['asked', 'sent', 'disputed'].includes(trip.refund)
+    || (trip.status === 'completed' && trip.payment === 'due')
+  const groups = [
+    ['Riding', trips.data?.filter((trip) => open(trip) && trip.isRider)],
+    ['Driving', trips.data?.filter((trip) => open(trip) && !trip.isRider)],
+    ['Past trips', trips.data?.filter((trip) => !open(trip))],
+  ]
+
+  return (
+    <div className={s.narrow}>
+      <h1>Your trips</h1>
+      {(trips.error ?? rides.error) && <p className={s.error} role="alert">{(trips.error ?? rides.error).message}</p>}
+      {trips.data?.length === 0 && cabs.data?.length === 0 && <p className={s.empty}>You have no trips yet. <Link to="/rides">Find or offer a ride</Link></p>}
+      <MyCabs />
+      {groups.map(([title, list]) => list?.length > 0 && (
+        <section key={title}>
+          <h2>{title}</h2>
+          <ul className={s.list}>{list.map((trip) => <Trip key={trip._id} trip={trip} />)}</ul>
+        </section>
+      ))}
+      {rides.data?.length > 0 && (
+        <section>
+          <h2>Rides you offer</h2>
+          <ul className={s.list}>
+            {rides.data.map((ride) => (
+              <li key={ride._id}>
+                <strong className={s.plate}>{formatTime(ride.time)}</strong>
+                <div>
+                  <h3>{ride.from.name} to {ride.to.name}</h3>
+                  <p>{ride.date ? formatDay(ride.date) : ride.days.length === 7 ? 'Every day' : `Every ${ride.days.map((day) => DAYS[day]).join(', ')}`}</p>
+                </div>
+                <b>{ride.pricePerKm ? `₹${ride.pricePerKm}/km` : 'Free'}</b>
+                <div className={s.actions}>
+                  <Action to={`/rides/${ride._id}`} method="DELETE" className={s.plain}>Stop offering</Action>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </div>
+  )
+}
+
+function Trip({ trip }) {
+  const other = (trip.isRider ? trip.driver : trip.rider) ?? { name: 'Deleted account' }
+  const [pin, setPin] = useState('')
+  const step = (action, label, props) => <Action key={action} to={`/bookings/${trip._id}/${action}`} {...props}>{label}</Action>
+  const at = Object.keys(STEPS).indexOf(trip.status)
+  const going = ['accepted', 'riding'].includes(trip.status)
+
+  return (
+    <li>
+      <strong className={s.plate}>{formatTime(trip.time)}</strong>
+      <div>
+        <h3>{trip.isRider ? `Ride with ${other.name}` : `${other.name} is riding with you`} <Sample person={other} /></h3>
+        <p>{formatDay(trip.date)}, {trip.from.name} to {trip.to.name}</p>
+        {other.role && <p>{formatWork(other)} <small>(not verified)</small></p>}
+      </div>
+      <b>{formatFare(trip.fare)}</b>
+      <div className={s.wide}>
+        {at < 0 ? <p>{trip.status === 'declined' ? 'Request declined' : 'Cancelled'}</p> : (
+          <ol className={s.steps} style={{ '--done': at / 3 }}>
+            {Object.entries(STEPS).map(([key, label], i) => <li key={key} aria-current={i === at ? 'step' : undefined} data-done={i <= at}>{label}</li>)}
+          </ol>
+        )}
+        {trip.isRider && trip.status === 'accepted' && <p>Tell {other.name} this PIN when you get in: <strong className={s.plate}>{trip.pin}</strong></p>}
+        <div className={s.actions}>
+          {!trip.isRider && trip.status === 'requested' && [step('accept', 'Accept'), step('decline', 'Decline', { className: s.plain })]}
+          {!trip.isRider && trip.status === 'accepted' && (
+            <>
+              <label className={s.pin}>Rider’s PIN<input inputMode="numeric" maxLength={4} value={pin} onChange={(event) => setPin(event.target.value)} /></label>
+              {step('start', 'Start trip', { body: { pin } })}
+            </>
+          )}
+          {!trip.isRider && trip.status === 'riding' && step('complete', 'Finish trip')}
+          {trip.active && other._id && <Link to={`/chats/${other._id}`}>Chat</Link>}
+          {going && <a href="tel:112">Call 112 in an emergency</a>}
+          {['requested', 'accepted'].includes(trip.status) && step('cancel', 'Cancel', { className: s.danger, confirm: 'Cancel this trip?' })}
+        </div>
+        {trip.fare > 0 && <Money trip={trip} other={other} step={step} />}
+      </div>
+    </li>
+  )
+}
+
+function Money({ trip, other, step }) {
+  const { payment, refund, isRider, fare } = trip
+  const going = ['accepted', 'riding', 'completed'].includes(trip.status)
+  const plain = { className: s.plain }
+
+  if (refund === 'asked') {
+    return isRider ? <div className={s.money}><p>You asked {other.name} for a ₹{fare} refund.</p>{step('dispute', 'Ask an admin to check', plain)}</div>
+      : <div className={s.money}><p>{other.name} asked for a ₹{fare} refund.</p><Pay to={other} amount={fare} />{step('sendRefund', 'I’ve sent it')}{step('dispute', 'Ask an admin to check', plain)}</div>
+  }
+  if (refund === 'sent') {
+    return isRider ? <div className={s.money}><p>{other.name} says they sent your ₹{fare} refund.</p>{step('gotRefund', 'I got it')}{step('dispute', 'I didn’t get it', plain)}</div>
+      : <p className={s.money}>Waiting for {other.name} to confirm the ₹{fare} refund.</p>
+  }
+  if (refund === 'disputed') return <p className={s.money}>An admin is checking this ₹{fare} refund.</p>
+  if (refund === 'done') return <p className={s.money}>₹{fare} refunded</p>
+  if (refund === 'settled') return <p className={s.money}>An admin settled this refund.</p>
+
+  if (payment === 'due' && going) {
+    return isRider ? <div className={s.money}><Pay to={other} amount={fare} />{step('paid', 'I’ve paid')}</div>
+      : <p className={s.money}>{other.name} hasn’t paid the ₹{fare} yet.</p>
+  }
+  if (payment === 'marked' && !isRider) {
+    return <div className={s.money}><p>{other.name} says they paid ₹{fare}. Check your UPI app.</p>{step('received', 'I got it')}{step('notReceived', 'I didn’t get it', plain)}</div>
+  }
+  if (payment === 'marked' || payment === 'confirmed') {
+    return (
+      <div className={s.money}>
+        <p>{payment === 'marked' ? `Waiting for ${other.name} to confirm your ₹${fare}.` : isRider ? `You paid ₹${fare}.` : `You received ₹${fare}.`}</p>
+        {isRider && step('askRefund', 'Ask for a refund', plain)}
+      </div>
+    )
+  }
+  return null
+}
