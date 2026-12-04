@@ -1,0 +1,287 @@
+import assert from 'node:assert/strict'
+import { after, before, test } from 'node:test'
+import { MongoMemoryServer } from 'mongodb-memory-server'
+import mongoose from 'mongoose'
+import nodemailer from 'nodemailer'
+
+Object.assign(process.env, { JWT_SECRET: 'test', TEST_LOGIN: '1', ADMIN_EMAILS: 'admin@example.com' })
+const { app } = await import('../src/app.js')
+const { Booking, Cab, DailyActivity, LoginCode, Ride, Session, Trip, User } = await import('../src/models.js')
+const { daysAgo } = await import('../src/dates.js')
+
+const A = { name: 'A', lat: 28.5, lng: 77.0 }
+const B = { name: 'B', lat: 28.5, lng: 77.1 } // about 9.8 km east of A
+const tomorrow = daysAgo(-1)
+let db, server, base
+let nextPhone = 9100000000
+
+before(async () => {
+  db = await MongoMemoryServer.create()
+  await mongoose.connect(db.getUri())
+  await Promise.all(Object.values(mongoose.models).map((m) => m.init()))
+  server = app.listen(0)
+  base = `http://localhost:${server.address().port}/api`
+})
+after(async () => {
+  server.close()
+  await mongoose.disconnect()
+  await db.stop()
+})
+
+const post = (path, body) => fetch(base + path, {
+  method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+})
+
+async function login(email = `p${nextPhone++}@test.com`, profile = {}) {
+  let cookies = ''
+  const call = async (path, body, method = body ? 'POST' : 'GET') => {
+    const raw = body instanceof Blob
+    const res = await fetch(base + path, {
+      method, body: raw ? body : body && JSON.stringify(body),
+      headers: { cookie: cookies, ...(body && !raw && { 'Content-Type': 'application/json' }) },
+    })
+    const set = res.headers.getSetCookie().map((c) => c.split(';')[0])
+    if (set.length) cookies = set.join('; ')
+    return { status: res.status, data: res.headers.get('content-type')?.includes('json') ? await res.json() : null }
+  }
+  const code = (await call('/login/code', { email })).data.testCode
+  const joined = await call('/login', { email, code, signup: true })
+  if (joined.status === 409) assert.equal((await call('/login', { email, code })).status, 200)
+  if (profile) {
+    const details = { name: 'Test person', phone: String(nextPhone++), workStatus: 'working', hub: A, upiId: 'test@example', ...profile }
+    assert.equal((await call('/me', details, 'PUT')).status, 200)
+  }
+  call.id = (await call('/me')).data._id
+  return call
+}
+
+const addRide = (driver, extra) => Ride.create({
+  driver: driver.id, from: A, to: B, route: { coordinates: [[77.0, 28.5], [77.05, 28.5], [77.1, 28.5]] },
+  km: 9.8, date: tomorrow, time: '09:00', seats: 1, pricePerKm: 3, ...extra,
+})
+const book = (rider, ride) => rider('/bookings', { rideId: ride._id, from: A, to: B, date: tomorrow })
+
+test('people need to log in and finish their profile first', async () => {
+  assert.equal((await fetch(`${base}/people`)).status, 401)
+  const newcomer = await login(undefined, null)
+  assert.equal((await newcomer('/people')).status, 403)
+})
+
+test('search finds rides going the right way and works out the fare', async () => {
+  const [driver, rider] = [await login(), await login()]
+  const ride = await addRide(driver)
+  const there = await rider('/rides/search', { from: A, to: B, date: tomorrow })
+  const found = there.data.find((r) => r._id === String(ride._id))
+  assert.equal(found.match.fare, 29)
+  assert.equal(found.driver.phone, undefined)
+  const back = await rider('/rides/search', { from: B, to: A, date: tomorrow })
+  assert.equal(back.data.length, 0)
+})
+
+test('only one of 20 people gets the last seat', async () => {
+  const driver = await login()
+  const ride = await addRide(driver)
+  const riders = await Promise.all(Array.from({ length: 20 }, () => login()))
+  await Promise.all(riders.map((rider) => book(rider, ride)))
+  const bookings = await Booking.find({ ride: ride._id })
+  assert.equal(bookings.length, 20)
+  const results = await Promise.all(bookings.map((b) => driver(`/bookings/${b._id}/accept`, {})))
+  assert.equal(results.filter((r) => r.status === 200).length, 1)
+  assert.equal((await Trip.findOne({ ride: ride._id })).seatsLeft, 0)
+})
+
+test('trip, payment and refund steps can’t be skipped or taken by the wrong person', async () => {
+  const [driver, rider, stranger] = [await login(), await login(), await login()]
+  await book(rider, await addRide(driver))
+  const { _id, pin } = (await rider('/bookings')).data[0]
+  const go = async (who, action, body = {}) => (await who(`/bookings/${_id}/${action}`, body)).status
+
+  assert.equal(await go(rider, 'accept'), 404)
+  assert.equal(await go(stranger, 'cancel'), 404)
+  assert.equal(await go(rider, 'paid'), 409)
+  assert.equal((await rider('/bookings')).data[0].driver.upiId, undefined)
+  assert.equal(await go(driver, 'accept'), 200)
+  assert.equal((await rider('/bookings')).data[0].driver.upiId, 'test@example')
+  assert.equal((await driver('/bookings')).data[0].pin, undefined)
+  assert.equal(await go(driver, 'start', { pin: 'nope' }), 400)
+  assert.equal(await go(driver, 'start', { pin }), 200)
+  assert.equal(await go(driver, 'received'), 409)
+  assert.equal(await go(rider, 'askRefund'), 409)
+  assert.equal(await go(rider, 'paid'), 200)
+  assert.equal(await go(driver, 'received'), 200)
+  assert.equal((await driver('/bookings')).data[0].rider.upiId, undefined)
+  assert.equal(await go(rider, 'askRefund'), 200)
+  assert.equal((await driver('/bookings')).data[0].rider.upiId, 'test@example')
+  assert.equal(await go(rider, 'gotRefund'), 409)
+  assert.equal(await go(driver, 'sendRefund'), 200)
+  assert.equal(await go(rider, 'gotRefund'), 200)
+})
+
+test('people can only chat once connected, and blocking stops it', async () => {
+  const [a, b] = [await login(), await login()]
+  assert.equal((await a(`/chats/${b.id}`, { text: 'Hi' })).status, 403)
+  await a(`/people/${b.id}/connect`, {})
+  assert.equal((await a(`/chats/${b.id}`, { text: 'Hi' })).status, 403)
+  await b(`/people/${a.id}/connect`, {})
+  assert.equal((await a(`/chats/${b.id}`, { text: 'Hi' })).status, 201)
+  assert.equal((await b('/chats')).data[0].unread, 1)
+  assert.equal((await b(`/chats/${a.id}`)).data.messages[0].text, 'Hi')
+  await b(`/people/${a.id}/block`, {})
+  assert.equal((await a(`/chats/${b.id}`, { text: 'Hi' })).status, 404)
+})
+
+test('people going the same way share a cab, and only fill its seats', async () => {
+  const [host, ...others] = await Promise.all(Array.from({ length: 6 }, () => login()))
+  const cab = await Cab.create({
+    host: host.id, members: [{ user: host.id, from: A }], seats: 3, to: B, date: tomorrow, time: '09:00',
+    route: { coordinates: [[77.0, 28.5], [77.05, 28.5], [77.1, 28.5]] },
+  })
+  const middle = { name: 'Middle', lat: 28.505, lng: 77.05 }
+  const join = (person, from = middle, to = B) => person(`/cabs/${cab._id}/join`, { from, to })
+  const found = (await others[0]('/cabs/search', { from: middle, to: B, date: tomorrow })).data
+  assert.equal(found.find((c) => c._id === String(cab._id)).joined, 1)
+  assert.equal((await join(others[0], middle, { ...B, lat: 28.6 })).status, 404) // going somewhere else
+  assert.equal((await join(others[0], { ...A, lat: 28.6 })).status, 404) // pickup is out of the way
+  assert.equal((await others[0](`/chats/${host.id}`)).status, 403)
+
+  const results = await Promise.all(others.map((person) => join(person)))
+  assert.equal(results.filter((r) => r.status === 200).length, 2)
+  const member = others[results.findIndex((r) => r.status === 200)]
+  const outsider = others[results.findIndex((r) => r.status !== 200)]
+  assert.equal((await member(`/chats/${host.id}`)).status, 200)
+  assert.equal((await member('/cabs')).data[0].host.upiId, undefined)
+
+  const details = { fare: 300, plate: 'dl01ab1234' }
+  assert.equal((await member(`/cabs/${cab._id}/booked`, details)).status, 404)
+  assert.equal((await member(`/cabs/${cab._id}/leave`, { user: host.id })).status, 409)
+  assert.equal((await host(`/cabs/${cab._id}/booked`, details)).status, 200)
+  const [mine] = (await member('/cabs')).data
+  assert.deepEqual([mine.share, mine.plate, mine.host.upiId, mine.members[0].from.name], [100, 'DL01AB1234', 'test@example', 'A'])
+  assert.equal((await outsider('/cabs')).data.length, 0)
+  assert.equal((await member(`/cabs/${cab._id}/leave`, {})).status, 409) // too late, it's booked
+})
+
+test('people are split into nearby and other workplaces', async () => {
+  const office = { name: 'Office', lat: 20, lng: 75 }
+  const me = await login(undefined, { workStatus: 'looking', hub: office })
+  const near = await login(undefined, { hub: { ...office, lat: 20.03 } }) // about 3 km away
+  const same = await login(undefined, { hub: office })
+  const far = await login(undefined, { hub: { ...office, lat: 20.1 } }) // about 11 km away
+  const tab = async (name) => (await me(`/people?tab=${name}`)).data.map((person) => person._id)
+  assert.deepEqual(await tab('nearby'), [same.id, near.id])
+  const other = await tab('other')
+  assert.ok(other.includes(far.id) && !other.includes(near.id) && !other.includes(same.id))
+  assert.equal((await me('/people?tab=nearby')).data[0].location, undefined)
+})
+
+test('people with the chosen job role come first', async () => {
+  const office = { name: 'Office', lat: 15, lng: 75 }
+  const me = await login(undefined, { hub: office })
+  const closest = await login(undefined, { hub: office, role: 'Accountant' })
+  const engineer = await login(undefined, { hub: { ...office, lat: 15.01 }, role: 'QA engineer' })
+  const backend = await login(undefined, { hub: { ...office, lat: 15.02 }, role: 'Backend Engineer' })
+  const order = async (role) => (await me(`/people?tab=nearby&role=${role}`)).data.map((person) => person._id)
+  assert.deepEqual(await order('backend%20engineer'), [backend.id, engineer.id, closest.id])
+  assert.deepEqual(await order(''), [closest.id, engineer.id, backend.id])
+})
+
+test('resumes are private to the owner and people they ask', async () => {
+  const [seeker, referrer, stranger] = [await login(undefined, { workStatus: 'looking' }), await login(), await login()]
+  const pdf = new Blob(['%PDF-1.4 test'], { type: 'application/pdf' })
+  assert.equal((await seeker('/resumes', new Blob(['hello'], { type: 'application/pdf' }), 'PUT')).status, 400)
+  assert.equal((await seeker('/resumes', pdf, 'PUT')).status, 200)
+  assert.equal((await referrer(`/resumes/${seeker.id}`)).status, 404)
+  assert.equal((await seeker('/referrals', { to: referrer.id, role: 'Engineer' })).status, 201)
+  assert.equal((await referrer(`/resumes/${seeker.id}`)).status, 200)
+  assert.equal((await stranger(`/resumes/${seeker.id}`)).status, 404)
+})
+
+test('only admins see metrics, and active users are counted correctly', async () => {
+  const [person, admin] = [await login(), await login('admin@example.com')]
+  assert.equal((await person('/admin/metrics')).status, 403)
+  await DailyActivity.deleteMany()
+  const [x, y] = [new mongoose.Types.ObjectId(), new mongoose.Types.ObjectId()]
+  await DailyActivity.create([
+    { user: x, day: daysAgo(0) }, { user: x, day: daysAgo(3) }, { user: y, day: daysAgo(5) },
+    { user: new mongoose.Types.ObjectId(), day: daysAgo(20) }, { user: new mongoose.Types.ObjectId(), day: daysAgo(40) },
+  ])
+  const { dau, wau, mau, newUsers } = (await admin('/admin/metrics')).data
+  assert.equal(newUsers, await User.countDocuments({ email: { $ne: 'admin@example.com' } }))
+  assert.deepEqual({ dau, wau, mau }, { dau: 1, wau: 2, mau: 3 })
+})
+
+test('suspending someone stops them using the site', async () => {
+  const [person, admin] = [await login(), await login('admin@example.com')]
+  await admin(`/admin/users/${person.id}/suspend`, {})
+  assert.equal((await person('/people')).status, 403)
+  await admin(`/admin/users/${person.id}/restore`, {})
+  assert.equal((await User.findById(person.id)).suspended, false)
+})
+
+test('login renews itself, and reusing an old token later ends the session', async () => {
+  const email = 'p9200000000@test.com'
+  const { testCode: code } = await (await post('/login/code', { email })).json()
+  const res = await post('/login', { email, code, signup: true })
+  const refreshCookie = (r) => r.headers.getSetCookie().find((c) => c.startsWith('refresh='))?.split(';')[0]
+  const me = (cookie) => fetch(`${base}/me`, { headers: { cookie } })
+  const first = refreshCookie(res)
+  const renewed = await me(first)
+  assert.equal(renewed.status, 200)
+  const second = refreshCookie(renewed)
+  assert.notEqual(second, first)
+  assert.equal((await me(first)).status, 200) // sent at the same moment as the renewal
+  await Session.updateMany({}, { rotatedAt: new Date(Date.now() - 60e3) })
+  assert.equal((await me(first)).status, 401)
+  assert.equal((await me(second)).status, 401)
+})
+
+test('one person can only have one account', async () => {
+  const email = 'p9200000001@test.com'
+  const { testCode: code } = await (await post('/login/code', { email })).json()
+  assert.equal((await post('/login', { email, code })).status, 404)
+  const tries = await Promise.all([1, 2, 3].map(() => post('/login', { email, code, signup: true })))
+  assert.ok(tries.some((res) => res.status === 200))
+  assert.equal(await User.countDocuments({ email }), 1)
+  await assert.rejects(User.create({ email }), { code: 11000 })
+
+  const first = await login('some.one+rides@gmail.com')
+  assert.equal((await first('/me')).data.email, 'someone@gmail.com')
+  const { phone } = (await first('/me')).data
+  const second = await login()
+  const profile = { name: 'Copy', phone, workStatus: 'working', hub: A }
+  assert.equal((await second('/me', profile, 'PUT')).status, 409)
+})
+
+test('login codes can’t be guessed, reused or requested too often', async () => {
+  const email = 'p9200000002@test.com'
+  const { testCode: code } = await (await post('/login/code', { email })).json()
+  assert.equal((await post('/login/code', { email })).status, 429)
+  assert.notEqual((await LoginCode.findOne({ email })).hash, code)
+  for (let i = 0; i < 5; i++) assert.equal((await post('/login', { email, code: 'wrong', signup: true })).status, 400)
+  assert.equal((await post('/login', { email, code, signup: true })).status, 400)
+
+  await LoginCode.updateOne({ email }, { sentAt: new Date(0) })
+  const { testCode: fresh } = await (await post('/login/code', { email })).json()
+  assert.equal((await post('/login', { email, code: fresh, signup: true })).status, 200)
+  assert.equal((await post('/login', { email, code: fresh })).status, 400)
+})
+
+test('every private page needs a login', async () => {
+  for (const path of ['/me', '/places/search?q=delhi', '/rides/mine', '/bookings', '/people', '/chats', '/referrals', '/resumes/x', '/admin/metrics']) {
+    assert.equal((await fetch(base + path)).status, 401, path)
+  }
+})
+
+test('real people get their code by email, never on the page', async (t) => {
+  const emails = []
+  t.mock.method(nodemailer, 'createTransport', () => ({ sendMail: async (mail) => emails.push(mail) }))
+  Object.assign(process.env, { GMAIL_USER: 'sender@gmail.com', GMAIL_APP_PASSWORD: 'abcd efgh' })
+  t.after(() => ['GMAIL_USER', 'GMAIL_APP_PASSWORD'].forEach((name) => delete process.env[name]))
+
+  const email = 'reader@test.com'
+  const reply = await (await post('/login/code', { email })).json()
+  assert.deepEqual(reply, { wait: 30 })
+  assert.equal(emails[0].to, email)
+  const [code] = emails[0].text.match(/\d{6}/)
+  assert.equal((await post('/login', { email, code, signup: true })).status, 200)
+})
