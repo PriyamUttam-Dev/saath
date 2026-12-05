@@ -1,0 +1,15 @@
+{
+  "appId": "com.saath.app",
+  "appName": "Saath",
+  "webDir": "dist",
+  "backgroundColor": "#ffffff",
+  "appendUserAgent": "SaathApp",
+  "server": {
+    "url": "https://saath-kc8n.onrender.com",
+    "errorPath": "offline.html"
+  },
+  "ios": {
+    "contentInset": "never",
+    "limitsNavigationsToAppBoundDomains": false
+  }
+}
