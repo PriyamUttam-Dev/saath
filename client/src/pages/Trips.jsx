@@ -127,18 +127,34 @@ function useWhereabouts(riding) {
     socket.on('position', heard)
     // A phone standing still reports nothing, so the last place is sent again now and then.
     const again = setInterval(() => last && Date.now() - sentAt > 10000 && send(), 5000)
-    const watch = navigator.geolocation?.watchPosition(({ coords }) => {
+    const onSpot = ({ coords }) => {
       last = { lat: coords.latitude, lng: coords.longitude }
       setMine({ ...last, at: Date.now() })
       setProblem('')
       if (Date.now() - sentAt >= SEND_EVERY_MS) send()
-    }, (err) => setProblem(err.code === err.PERMISSION_DENIED
+    }
+    const onProblem = (err) => setProblem(err.code === err.PERMISSION_DENIED
       ? 'Your browser is blocking your location. Allow it for this site so the other person can see you.'
-      : 'We can’t find your location right now. We’ll keep trying.'), { enableHighAccuracy: true, maximumAge: 5000 })
-    if (watch === undefined) setProblem('This browser can’t share your location.')
+      : 'We can’t find your location right now. We’ll keep trying.')
+    let watch
+    const follow = () => {
+      if (watch !== undefined) navigator.geolocation.clearWatch(watch)
+      watch = navigator.geolocation.watchPosition(onSpot, onProblem, { enableHighAccuracy: true, maximumAge: 5000 })
+    }
+    // Phones can stop location while the browser is in the background, so start again on return.
+    const back = () => {
+      if (document.hidden) return
+      follow()
+      if (last) send()
+    }
+    if (navigator.geolocation) {
+      follow()
+      document.addEventListener('visibilitychange', back)
+    } else setProblem('This browser can’t share your location.')
     return () => {
       socket.off('position', heard)
       clearInterval(again)
+      document.removeEventListener('visibilitychange', back)
       if (watch !== undefined) navigator.geolocation.clearWatch(watch)
     }
   }, [riding])

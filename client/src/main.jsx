@@ -7,6 +7,15 @@ import './base.css'
 import { api } from './api.js'
 import App from './App.jsx'
 
+// A tab opened before an update asks for files the new version replaced, such as the map.
+// Reload to get the new version, but not again within a minute, so a real outage can't loop.
+window.addEventListener('vite:preloadError', (event) => {
+  if (Date.now() - Number(sessionStorage.getItem('reloadedAt')) < 60e3) return
+  sessionStorage.setItem('reloadedAt', Date.now())
+  event.preventDefault()
+  location.reload()
+})
+
 const client = new QueryClient({
   defaultOptions: {
     queries: { queryFn: ({ queryKey: [path, body] }) => api(path, body), retry: (n, err) => !err.status && n < 2 },

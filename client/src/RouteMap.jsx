@@ -23,6 +23,8 @@ export default function RouteMap({ from, stops = [], to, route, people = [] }) {
   const box = useRef(null)
   const [map, setMap] = useState(null)
   const dots = useRef({})
+  // Bumped to build the map again after the phone threw its graphics away.
+  const [build, setBuild] = useState(0)
 
   useEffect(() => {
     const created = new Map({
@@ -41,8 +43,21 @@ export default function RouteMap({ from, stops = [], to, route, people = [] }) {
       })
       setMap(created)
     })
-    return () => created.remove()
-  }, [])
+    // Phones drop a background tab's graphics. Build the map again once the page is back on screen.
+    let lost = false
+    const back = () => lost && !document.hidden && setBuild((n) => n + 1)
+    created.on('webglcontextlost', () => {
+      lost = true
+      back()
+    })
+    document.addEventListener('visibilitychange', back)
+    return () => {
+      document.removeEventListener('visibilitychange', back)
+      created.remove()
+      dots.current = {}
+      setMap(null)
+    }
+  }, [build])
 
   useEffect(() => {
     if (!map) return
