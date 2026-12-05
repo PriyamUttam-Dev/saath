@@ -22,6 +22,8 @@ export function startRealtime(server) {
   })
   io.on('connection', (socket) => {
     socket.join(socket.data.userId)
+    // Whether the person is looking at this page. Someone who isn't gets an alert when called.
+    socket.on('seen', (visible) => { socket.data.visible = visible === true })
     socket.on('where', (data) => shareWhere(socket, data).catch((err) => console.error('Position failed', err.message)))
     // One page's call messages are handled in order. Connection details (ICE) follow the offer within milliseconds,
     // and would be dropped if they overtook the offer while its permission check waits on the database.
@@ -97,9 +99,14 @@ async function relayCall(socket, data) {
     return io.to(to).emit('call', { ...message.data, from: { _id: me } })
   }
   socket.data.callable.add(to)
-  if (type === 'offer' && !(await io.in(to).fetchSockets()).length) {
-    await tell([to], `Missed call from ${user.name}`, `/chats/${me}`)
-    return back('offline')
+  if (type === 'offer') {
+    const pages = await io.in(to).fetchSockets()
+    if (!pages.length) {
+      await tell([to], `Missed call from ${user.name}`, `/chats/${me}`)
+      return back('offline')
+    }
+    // Saath is open but in the background, such as the app behind another one. The alert brings them to the call.
+    if (!pages.some((page) => page.data.visible)) await tell([to], `${user.name} is calling you`, `/chats/${me}`)
   }
   // Another of their pages answered, so the rest stop ringing.
   if (type === 'answer') socket.to(me).emit('call', { type: 'end', from: { _id: to }, reason: 'answered-elsewhere' })

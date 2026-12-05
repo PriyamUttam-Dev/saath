@@ -83,6 +83,18 @@ npm run android:release
 
 It also copies the APK to `downloads/saath.apk`, which the site offers at `/downloads/saath.apk` (the home page and Profile link to it). Commit that file to update the download. This writes a signed APK to share (`client/android/app/build/outputs/apk/release/`) and a bundle for the Play Store (`client/android/app/build/outputs/bundle/release/app-release.aab`). Release builds are signed with the upload key in `client/android/saath-upload.jks`, whose passwords are in `client/android/keystore.properties`. Both stay off git: back them up, because Play needs the same key for every update.
 
+### Alerts while the Android app is closed
+
+They go through Firebase Cloud Messaging, which is free.
+
+1. In the [Firebase console](https://console.firebase.google.com), create a project and add an Android app with the package name `com.saath.app`.
+2. Download `google-services.json` into `client/android/app/` (git-ignored, because it holds an API key), then run `npm run android:release` again.
+3. In Project settings > Service accounts, generate a private key. Paste the whole JSON on one line as `FIREBASE_SERVICE_ACCOUNT` in `.env` and on Render.
+
+Until then the app still works: alerts pop up while it's open. An app built without `google-services.json` never asks for alerts, so it can't crash on them.
+
+Everyone on a ride or shared cab also gets a reminder 5 minutes before it leaves, on every device with alerts on.
+
 ## Test
 
 ```bash

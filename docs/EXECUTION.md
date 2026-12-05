@@ -20,7 +20,7 @@ Each stage is finished when the user has tried it and approved the commit.
 | Added | Group chat for people going together, in-app voice calls, profiles from any name | Three people on one ride chat, and two phones call each other | Ready to try. Calls need two phones to test. |
 | Added | Edit offered rides and cabs, see who's coming, easier times, shared cabs planned together, matching on the route within 1 km | A cab fills, the group sets a pickup, compares prices and books | Ready to try |
 | Added | Simpler app: Home, Rides, Network, Profile; full profiles with 8 named links and shared resumes; intents; notification popups; calls fixed | A new person finds a ride or a person to meet in their first visit | Ready to try |
-| Added | iPhone app (then Android) | It opens on an iPhone and passes App Store review | iPhone app builds and runs in the Simulator. Android builds a signed APK (2.2 MB) and Play Store bundle (2.6 MB). Shipping needs an Apple Developer account, a Play Console account, and native push alerts. |
+| Added | iPhone app (then Android) | It opens on an iPhone and passes App Store review | iPhone app builds and runs in the Simulator. Android builds a signed APK (2.2 MB) and Play Store bundle (2.6 MB). Android alerts while closed are built (Firebase), and need a Firebase project to switch on. Shipping needs an Apple Developer account and a Play Console account. |
 | Week 3 | Security: SOS alerts, trip tracking, work email badge, location check | An SOS works on your phone | Trip tracking ready to try. The rest isn't built. |
 
 **Don't invite strangers to ride together before the security stage is finished.**
@@ -61,6 +61,8 @@ Each stage is finished when the user has tried it and approved the commit.
 | Features are stops on a road after login | New people can see what to do next, and every stop stays open |
 | Cabs are booked in Uber or Rapido, not inside Saath | Uber has to approve apps that book rides. We found no public Rapido API. |
 | Browser alerts instead of texts or emails | Free, with no daily limit of ours to manage |
+| Firebase for Android app alerts, sent with Node's own crypto instead of firebase-admin | Firebase is the only way to wake a closed Android app. Signing Google's token request takes 20 lines, so no 10 MB package |
+| Ride reminders come from the server, not the phone | One minute-by-minute check covers the website, the Android app and anyone whose phone was off when they booked |
 | Green and rani pink, with a route line joining people | Replaced truck art. Easier to use every day, and its own look rather than a copy of Uber or Rapido. |
 | Search for places, no map while booking; the map shows once a trip starts | Typing a place is quicker than tapping a map, and the map matters most on the way. Search (Photon) and routes (OSRM) stay free. |
 | Up to 3 stops in between | A ride only matches if it passes every stop in order. Cabs skip this, because each person already adds their own pickup. |

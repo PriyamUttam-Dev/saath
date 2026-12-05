@@ -25,3 +25,5 @@ services:
         sync: false
       - key: TURN_KEY_API_TOKEN
         sync: false
+      - key: FIREBASE_SERVICE_ACCOUNT
+        sync: false

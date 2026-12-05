@@ -5,7 +5,7 @@ import mongoose from 'mongoose'
 import nodemailer from 'nodemailer'
 import { io } from 'socket.io-client'
 
-Object.assign(process.env, { JWT_SECRET: 'test', TEST_LOGIN: '1', ADMIN_EMAILS: 'admin@example.com' })
+Object.assign(process.env, { JWT_SECRET: 'test', TEST_LOGIN: '1', ADMIN_EMAILS: 'admin@example.com', FIREBASE_SERVICE_ACCOUNT: '{"project_id":"test"}' })
 const { app } = await import('../src/app.js')
 const { Booking, Cab, DailyActivity, Device, LoginCode, Ride, Session, Trip, User } = await import('../src/models.js')
 const { push } = await import('../src/tell.js')
@@ -148,16 +148,25 @@ test('people are notified once, and only on devices that still want alerts', asy
     sent.push([device.endpoint, JSON.parse(message)])
     if (device.endpoint.endsWith('gone')) throw Object.assign(new Error(), { statusCode: 410 })
   })
+  const app = []
+  t.mock.method(push, 'app', async (token, message) => {
+    app.push([token, message])
+    if (token.endsWith('removed')) throw Object.assign(new Error(), { statusCode: 404 })
+  })
   const [a, b] = [await login(undefined, { name: 'Asha' }), await login()]
   const device = (endpoint) => ({ endpoint, keys: { p256dh: 'x', auth: 'y' } })
   assert.equal((await b('/notifications/devices', device('https://localhost/secret'))).status, 400)
   assert.equal((await b('/notifications/devices', device('https://fcm.googleapis.com.evil.com/x'))).status, 400)
   for (const name of ['ok', 'gone']) assert.equal((await b('/notifications/devices', device(`https://fcm.googleapis.com/${name}`))).status, 200)
+  // The Android app sends a Firebase token.
+  assert.equal((await b('/notifications/devices', { token: 'bad token' })).status, 400)
+  for (const name of ['phone', 'removed']) assert.equal((await b('/notifications/devices', { token: `fcm-token-for-the-${name}` })).status, 200)
   const until = async (done) => { while (!(await done())) await new Promise((next) => setTimeout(next, 10)) }
 
   await a(`/people/${b.id}/connect`, {})
-  await until(async () => sent.length === 2 && (await Device.countDocuments({ user: b.id })) === 1)
+  await until(async () => sent.length === 2 && app.length === 2 && (await Device.countDocuments({ user: b.id })) === 2)
   assert.deepEqual(sent[0][1], { text: 'Asha wants to connect', url: '/people?tab=nearby&q=Asha' })
+  assert.deepEqual(app.find(([token]) => token.endsWith('phone'))[1], { text: 'Asha wants to connect', url: '/people?tab=nearby&q=Asha' })
   await b(`/people/${a.id}/connect`, {})
   await a(`/chats/${b.id}`, { text: 'Hi' })
   await a(`/chats/${b.id}`, { text: 'Are you there?' })
@@ -516,10 +525,17 @@ test('calls only connect people who may talk, and a call to someone away becomes
   assert.equal(ringing.type, 'offer')
   assert.equal(details?.type, 'ice')
   assert.equal(ringing.from._id, rider.id)
+  // The driver's page is open but they aren't looking at it, so they get an alert too. Once they look, they don't.
+  const calling = async () => (await driver('/notifications')).data.some((note) => !note.read && note.text.endsWith('is calling you'))
+  assert.ok(await calling())
+  await driver('/notifications/read', {})
+  car.emit('seen', true)
+  await new Promise((done) => setTimeout(done, 50))
   // The driver can decline before answering.
   const [declined] = await Promise.all([next(seat), car.emit('call', { type: 'end', to: rider.id, reason: 'declined' })])
   assert.equal(declined.reason, 'declined')
   await Promise.all([next(car), seat.emit('call', { type: 'offer', to: driver.id, sdp })])
+  assert.equal(await calling(), false)
   const [answered] = await Promise.all([next(seat), car.emit('call', { type: 'answer', to: rider.id, sdp: { type: 'answer', sdp: 'v=0' } })])
   assert.equal(answered.type, 'answer')
   const [ended] = await Promise.all([next(car), seat.emit('call', { type: 'end', to: driver.id, reason: 'hangup' })])
@@ -599,4 +615,23 @@ test('a cab is open to anyone whose stops are on its way, and the group plans th
   const [mine] = (await office('/cabs')).data
   assert.deepEqual([mine.time, mine.seats, mine.meet.name, mine.quotes.map((q) => q.fare).sort()], ['09:30', 3, 'Metro gate 2', [300, 380]])
   assert.equal(mine.members.find((m) => m.user._id === office.id).to.name, 'Halfway')
+})
+
+test('people on a ride or shared cab are reminded once, a few minutes before it leaves', async (t) => {
+  const { remindTrips } = await import('../src/reminders.js')
+  const now = timeNow()
+  if (now > '23:40') return t.skip('the window would cross midnight')
+  const later = (m) => { const at = Number(now.slice(0, 2)) * 60 + Number(now.slice(3, 5)) + m; return `${String(Math.floor(at / 60)).padStart(2, '0')}:${String(at % 60).padStart(2, '0')}` }
+  const [driver, rider, other] = [await login(undefined, { name: 'Dia' }), await login(undefined, { name: 'Ravi' }), await login()]
+  const trip = { driver: driver.id, date: daysAgo(0), status: 'accepted' }
+  await Booking.create({ ...trip, ride: new mongoose.Types.ObjectId(), rider: rider.id, time: later(3) })
+  await Booking.create({ ...trip, ride: new mongoose.Types.ObjectId(), rider: other.id, time: later(30) })
+  await Cab.create({ host: rider.id, members: [{ user: rider.id }, { user: other.id }], date: daysAgo(0), time: later(2), seats: 4, route: { coordinates: [[77.0, 28.5], [77.1, 28.5]] } })
+
+  await Promise.all([remindTrips(), remindTrips()])
+  const texts = async (person) => (await person('/notifications')).data.map((n) => n.text)
+  assert.deepEqual((await texts(rider)).sort(), [`Your ride with Dia leaves at ${later(3)}, in a few minutes`, `Your shared cab leaves at ${later(2)}, in a few minutes`].sort())
+  assert.deepEqual(await texts(driver), [`Pick up Ravi at ${later(3)}, in a few minutes`])
+  // The ride half an hour away isn't due yet, but the cab is.
+  assert.deepEqual(await texts(other), [`Your shared cab leaves at ${later(2)}, in a few minutes`])
 })

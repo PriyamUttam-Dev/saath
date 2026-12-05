@@ -4,6 +4,7 @@ import { Link, Navigate, NavLink, Route, Routes, useLocation, useNavigate } from
 import { api, useGet, useMe } from './api.js'
 import Face from './Face.jsx'
 import { Calls } from './Call.jsx'
+import { startAppAlerts } from './alerts.js'
 import { socket } from './live.js'
 import { Icon } from './parts.jsx'
 import Admin from './pages/Admin.jsx'
@@ -46,6 +47,8 @@ const Header = ({ children }) => (
 
 function LoggedIn({ me }) {
   useLiveUpdates()
+  const navigate = useNavigate()
+  useEffect(() => { startAppAlerts(navigate) }, [navigate])
   const chats = useGet('/chats')
   const news = useGet('/notifications').data?.filter((item) => !item.read).length
   const unread = chats.data?.reduce((total, chat) => total + chat.unread, 0)

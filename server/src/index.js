@@ -3,6 +3,7 @@ import mongoose from 'mongoose'
 import { app } from './app.js'
 import { TEST_MODE } from './auth.js'
 import { startRealtime } from './realtime.js'
+import { remindTrips } from './reminders.js'
 import { addSamplePeople } from './samples.js'
 
 // Laptops use their own database name, so sample people never mix with real ones on the live site.
@@ -17,6 +18,9 @@ console.log(`Database: ${mongoose.connection.host}/${mongoose.connection.name}`)
 // Wait for the unique indexes, which stop duplicate accounts and bookings.
 await Promise.all(Object.values(mongoose.models).map((model) => model.init()))
 if (TEST_MODE) await addSamplePeople()
+
+// Checks every minute for rides and shared cabs about to leave.
+setInterval(() => remindTrips().catch((err) => console.error('Reminders failed', err.message)), 60e3)
 
 const server = createServer(app)
 startRealtime(server)

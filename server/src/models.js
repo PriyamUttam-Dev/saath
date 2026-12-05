@@ -100,6 +100,7 @@ const booking = new Schema({
   refund: { type: String, default: 'none' },
   active: { type: Boolean, default: true },
   history: [{ _id: false, action: String, by: Schema.Types.ObjectId, at: Date }],
+  reminded: Boolean, // told both people it leaves soon
 }, timestamps)
 booking.index({ ride: 1, date: 1, rider: 1 }, { unique: true, partialFilterExpression: { active: true } })
 export const Booking = model('Booking', booking)
@@ -120,6 +121,7 @@ const cab = new Schema({
   share: Number, // what each person owes
   booked: { type: Boolean, default: false },
   cancelled: { type: Boolean, default: false },
+  reminded: Boolean,
 }, timestamps)
 cab.index({ route: '2dsphere' })
 cab.index({ 'members.user': 1 })

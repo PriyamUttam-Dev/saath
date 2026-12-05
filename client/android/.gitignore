@@ -103,3 +103,6 @@ app/src/main/res/xml/config.xml
 # The Play Store upload key and its passwords. Back these up somewhere safe; never commit them.
 keystore.properties
 *.jks
+
+# Firebase config for alerts. Download it again from the Firebase console, Project settings.
+app/google-services.json

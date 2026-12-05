@@ -1,4 +1,5 @@
 import * as webpush from 'web-push'
+import { firebase, sendFcm } from './fcm.js'
 import { Device, Notification, PushKeys } from './models.js'
 import { alert, notify } from './realtime.js'
 
@@ -10,20 +11,25 @@ export async function pushKeys() {
 }
 
 // Can be replaced in tests.
-export const push = { send: webpush.sendNotification }
+export const push = { send: webpush.sendNotification, app: sendFcm }
+// Android app devices are saved with this in front of their Firebase token.
+export const APP = 'app:'
 
 async function pushTo(users, message) {
-  const devices = await Device.find({ user: { $in: users } })
+  const all = await Device.find({ user: { $in: users } })
+  // Without a Firebase key, the app gets alerts only while it's open.
+  const devices = all.filter((device) => !device.endpoint.startsWith(APP) || firebase())
   if (!devices.length) return
   const { publicKey, privateKey } = await pushKeys()
   const subject = process.env.RENDER_EXTERNAL_URL ?? 'https://example.com'
   await Promise.all(devices.map(async (device) => {
     try {
-      await push.send({ endpoint: device.endpoint, keys: device.keys }, JSON.stringify(message), {
+      if (device.endpoint.startsWith(APP)) await push.app(device.endpoint.slice(APP.length), message)
+      else await push.send({ endpoint: device.endpoint, keys: device.keys }, JSON.stringify(message), {
         vapidDetails: { subject, publicKey, privateKey }, TTL: 86400, timeout: 10000,
       })
     } catch (err) {
-      // The person turned alerts off or cleared their browser.
+      // The person turned alerts off, cleared their browser or removed the app.
       if ([404, 410].includes(err.statusCode)) await device.deleteOne()
       else console.error('Alert failed', err.statusCode ?? err.code)
     }

@@ -118,7 +118,7 @@ cabs.patch('/:id', async (req, res) => {
   if (!runsOn({ ...cab.toObject(), time: change.time }, cab.date)) fail(400, 'Choose a time that hasn’t passed')
   const moved = change.time !== cab.time
   // Only if nobody joined or left in between, so the size check above still holds.
-  const saved = await Cab.findOneAndUpdate({ _id: cab._id, ...OPEN, members: { $size: cab.members.length } }, change)
+  const saved = await Cab.findOneAndUpdate({ _id: cab._id, ...OPEN, members: { $size: cab.members.length } }, { ...change, ...(moved && { reminded: false }) })
   if (!saved) fail(409, 'Someone just joined or left. Try again.')
   if (moved) await tellOthers(req, cab, `moved your shared cab to ${change.time}`)
   res.json({ ok: true })

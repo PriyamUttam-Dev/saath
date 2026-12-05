@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
-import { alertsOn, turnOffAlerts, turnOnAlerts } from '../alerts.js'
+import { alertsOn, appAlertsReady, inAndroidApp, turnOffAlerts, turnOnAlerts } from '../alerts.js'
 import { useGet, useSend } from '../api.js'
 import { Bones, Button } from '../parts.jsx'
 import s from '../app.module.css'
@@ -39,13 +39,17 @@ function Alerts() {
   const [on, setOn] = useState(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  useEffect(() => { alertsOn().then(setOn, () => setOn(false)) }, [])
+  const [ready, setReady] = useState(true)
+  useEffect(() => {
+    alertsOn().then(setOn, () => setOn(false))
+    if (inAndroidApp()) appAlertsReady().then(setReady)
+  }, [])
 
-  // shortcut: the app has no push yet (it needs Apple and Google push keys); add it before the store release.
-  if (navigator.userAgent.includes('SaathApp')) {
+  // shortcut: the iPhone app has no alerts while closed until Saath has an Apple Developer account.
+  if (navigator.userAgent.includes('SaathApp') && (!inAndroidApp() || !ready)) {
     return <p className={s.money}>New alerts pop up while Saath is open, and stay here and on the bell.</p>
   }
-  if (!('PushManager' in window)) {
+  if (!inAndroidApp() && !('PushManager' in window)) {
     return <p className={s.money}>This browser can’t send alerts while Saath is closed. On an iPhone, add Saath to your home screen and open it from there.</p>
   }
   const change = async () => {
