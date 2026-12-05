@@ -14,7 +14,9 @@
     "start": "npm start -w server",
     "build": "npm run build -w client",
     "test": "npm test -w server",
-    "ios": "npm run ios -w client"
+    "ios": "npm run ios -w client",
+    "android": "npm run android -w client",
+    "android:release": "npm run android:release -w client"
   },
   "devDependencies": {
     "concurrently": "^10.1.0"

@@ -20,7 +20,7 @@ Each stage is finished when the user has tried it and approved the commit.
 | Added | Group chat for people going together, in-app voice calls, profiles from any name | Three people on one ride chat, and two phones call each other | Ready to try. Calls need two phones to test. |
 | Added | Edit offered rides and cabs, see who's coming, easier times, shared cabs planned together, matching on the route within 1 km | A cab fills, the group sets a pickup, compares prices and books | Ready to try |
 | Added | Simpler app: Home, Rides, Network, Profile; full profiles with 8 named links and shared resumes; intents; notification popups; calls fixed | A new person finds a ride or a person to meet in their first visit | Ready to try |
-| Added | iPhone app (then Android) | It opens on an iPhone and passes App Store review | Project ready. Needs Xcode to build, an Apple Developer account to ship, and push alerts. |
+| Added | iPhone app (then Android) | It opens on an iPhone and passes App Store review | iPhone app builds and runs in the Simulator. Android builds a signed APK (2.2 MB) and Play Store bundle (2.6 MB). Shipping needs an Apple Developer account, a Play Console account, and native push alerts. |
 | Week 3 | Security: SOS alerts, trip tracking, work email badge, location check | An SOS works on your phone | Trip tracking ready to try. The rest isn't built. |
 
 **Don't invite strangers to ride together before the security stage is finished.**
@@ -81,7 +81,7 @@ Each stage is finished when the user has tried it and approved the commit.
 | Our own time picker instead of the phone's | The phone's time wheel was slow to set. Common times are one tap, and minus or plus moves 15 minutes. |
 | The phone app opens the live site in a native shell (Capacitor) | One codebase. Logins, chat and calls work unchanged because the app runs on the same address as the API, and a site update reaches the app without a new release. Apple may ask for more than a website, so push alerts come before the store release. |
 | Four sections: Home, Rides, Network, Profile | Commuting comes first and networking second, so nobody has to learn everything at once. Chats and notifications are icons, not tabs. |
-| No day tabs on Home | Home shows the next commute only. Other days are in Rides. Commute days default to weekdays. |
+| No day tabs, and the commute is one trip | Home shows the next day you make your trip. A commute is any place to any place at one time, not home to office and back. Other trips are in Rides. Commute days default to weekdays. |
 | Resumes stay private unless shared | Only people you ask can open it, unless you turn on showing it on your profile. |
 | Call setup messages are handled in order | Connection details arrived before the call itself and were dropped, so calls never connected on the live site. |
 | Initials for real people, drawings only for samples | We don't ask for photos yet, and shouldn't guess what someone looks like |
