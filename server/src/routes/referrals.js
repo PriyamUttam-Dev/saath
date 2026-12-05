@@ -38,7 +38,7 @@ referrals.post('/', async (req, res) => {
   if (thisWeek >= WEEKLY_LIMIT) fail(429, `You can ask for ${WEEKLY_LIMIT} referrals a week`)
   if (await Referral.exists({ from: me, to: person._id, status: 'sent' })) fail(409, 'You’ve already asked this person')
   await Referral.create({ from: me, to: person._id, role, note })
-  await tell([person._id], `${req.user.name} asked you for a referral`, '/referrals')
+  await tell([person._id], `${req.user.name} asked you for a referral`, '/people?tab=referrals')
   res.status(201).json({ ok: true })
 })
 
@@ -49,7 +49,7 @@ referrals.post('/:id/:status', async (req, res) => {
   if (!Object.hasOwn(STEPS, status)) fail(404, 'Not found')
   const changed = await Referral.findOneAndUpdate({ _id: id, to: req.user._id, status: { $in: STEPS[status] } }, { status })
   if (!changed) fail(409, 'This has already changed. Check the latest status.')
-  await tell([changed.from], `${req.user.name} ${status === 'referred' ? 'referred you' : `${status} your referral request`}`, '/referrals')
+  await tell([changed.from], `${req.user.name} ${status === 'referred' ? 'referred you' : `${status} your referral request`}`, '/people?tab=referrals')
   res.json({ ok: true })
 })
 
@@ -67,7 +67,7 @@ resumes.put('/', express.raw({ type: 'application/pdf', limit: '2mb' }), async (
 resumes.get('/:userId', async (req, res) => {
   const owner = await User.findById(req.params.userId)
   const me = req.user._id
-  const allowed = owner?.resume && (owner._id.equals(me)
+  const allowed = owner?.resume && (owner._id.equals(me) || owner.resumePublic
     || (await Referral.exists({ from: owner._id, to: me, status: { $ne: 'declined' } }))
     || (isAdmin(req.user) && (await Report.exists({ about: owner._id, open: true }))))
   if (!allowed) fail(404, 'Resume not found')

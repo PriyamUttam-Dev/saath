@@ -1,6 +1,6 @@
 import * as webpush from 'web-push'
 import { Device, Notification, PushKeys } from './models.js'
-import { notify } from './realtime.js'
+import { alert, notify } from './realtime.js'
 
 // Made once and kept, because browsers tie their permission to this key.
 export async function pushKeys() {
@@ -37,6 +37,7 @@ export async function tell(users, text, url) {
     { user, text, url, read: false }, { $set: { at: new Date() } }, { upsert: true },
   )))
   notify(...users)
+  alert(users, { text, url })
   // Not awaited, so a slow alert never holds up the person who caused it.
   pushTo(users, { text, url }).catch((err) => console.error('Alerts failed', err.message))
 }

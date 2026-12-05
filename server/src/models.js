@@ -20,12 +20,16 @@ const user = new Schema({
   skills: String,
   interests: String,
   askMe: String,
-  links: [String],
+  // { app, url } each. Older profiles saved bare links as strings.
+  links: [Schema.Types.Mixed],
+  // What someone is here for, from INTENTS.
+  intents: [String],
   commute: new Schema({ home: place, leave: String, back: String, days: [Number] }, { _id: false }),
   targetRoles: String,
   experience: Number,
   upiId: String,
   resume: Schema.Types.ObjectId,
+  resumePublic: { type: Boolean, default: false }, // shown on their profile, not only to people they ask
   blocked: [{ type: Schema.Types.ObjectId, ref: 'User' }],
   suspended: { type: Boolean, default: false },
   isDemo: { type: Boolean, default: false },
@@ -45,7 +49,8 @@ export const LoginCode = model('LoginCode', new Schema({
 }))
 
 // What other people may see. Never add email, phone, location, commute or upiId here.
-export const PUBLIC = 'name workStatus hub company role about skills interests askMe links isDemo'
+export const PUBLIC = 'name workStatus hub company role about skills interests askMe links intents targetRoles experience isDemo'
+export const INTENTS = ['job', 'refer', 'mentor', 'cofounder', 'industry', 'connect']
 
 const session = new Schema({
   user: ref('User'),

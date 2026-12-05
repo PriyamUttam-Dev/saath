@@ -3,7 +3,7 @@ import { z } from 'zod'
 import { endSession, isAdmin, requireUser } from '../auth.js'
 import { today } from '../dates.js'
 import { fail } from '../http.js'
-import { Booking, Cab, Connection, Device, Message, Notification, Referral, Ride, Session, User } from '../models.js'
+import { Booking, Cab, Connection, Device, INTENTS, Message, Notification, Referral, Ride, Session, User } from '../models.js'
 import { place } from './places.js'
 import { deleteResume } from './referrals.js'
 
@@ -20,7 +20,8 @@ const commute = z.object({
   home: z.object(place.shape, 'Search for your home stop and choose it from the list'),
   leave: time,
   back: time,
-  days: z.array(z.int().min(0).max(6)).min(1, 'Choose at least one day').max(7),
+  // Weekdays unless someone says otherwise.
+  days: z.array(z.int().min(0).max(6)).min(1, 'Choose at least one day').max(7).default([1, 2, 3, 4, 5]),
 })
 
 const profile = z.object({
@@ -34,7 +35,12 @@ const profile = z.object({
   skills: text(200),
   interests: text(200),
   askMe: text(120),
-  links: z.array(link).max(3, 'Add up to 3 links').default([]),
+  links: z.array(z.object({
+    app: z.string().trim().min(1, 'Name the app for each link, such as LeetCode').max(30, 'Keep app names under 30 characters'),
+    url: link,
+  })).max(8, 'Add up to 8 links').default([]),
+  intents: z.array(z.enum(INTENTS)).max(INTENTS.length).default([]),
+  resumePublic: z.boolean().default(false),
   targetRoles: text(120),
   experience: z.coerce.number().min(0).max(50).default(0),
   upiId: z.string().trim().regex(/^([\w.-]{2,}@[a-z]{2,})?$/i, 'That UPI ID doesn’t look right. It should be like name@bank.').default(''),

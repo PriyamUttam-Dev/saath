@@ -14,6 +14,7 @@ import { notifications } from './routes/notifications.js'
 import { places } from './routes/places.js'
 import { referrals, resumes } from './routes/referrals.js'
 import { rides } from './routes/rides.js'
+import { iceServers } from './realtime.js'
 
 export const app = express()
 
@@ -45,6 +46,7 @@ app.use('/api/notifications', notifications)
 app.use('/api/referrals', referrals)
 app.use('/api/resumes', resumes)
 app.use('/api/admin', requireAdmin, admin)
+app.get('/api/calls/ice', iceServers)
 
 app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }))
 if (PRODUCTION) {

@@ -31,7 +31,7 @@ export function ShareCab({ from, to, date: wanted }) {
   const cabs = useQuery({ queryKey: ['/cabs/search', search], enabled: Boolean(from && to && date) })
   const start = (event) => {
     event.preventDefault()
-    send.mutate(['/cabs', { ...search, ...Object.fromEntries(new FormData(event.currentTarget)) }], { onSuccess: () => navigate('/trips') })
+    send.mutate(['/cabs', { ...search, ...Object.fromEntries(new FormData(event.currentTarget)) }], { onSuccess: () => navigate('/rides/trips') })
   }
 
   return (
@@ -56,7 +56,7 @@ export function ShareCab({ from, to, date: wanted }) {
                     <p>{cab.meet ? `Meets at ${cab.meet.name.split(',')[0]}` : `Starts at ${cab.from.name.split(',')[0]}`}, {cab.seats - cab.joined === 1 ? '1 seat' : `${cab.seats - cab.joined} seats`} free</p>
                   </div>
                   <div className={s.actions}>
-                    <Action to={`/cabs/${cab._id}/join`} body={search} onDone={() => navigate('/trips')}>Join</Action>
+                    <Action to={`/cabs/${cab._id}/join`} body={search} onDone={() => navigate('/rides/trips')}>Join</Action>
                   </div>
                 </li>
               ))}
@@ -92,7 +92,7 @@ export function CabSummary({ id }) {
   const best = cab.quotes?.toSorted((a, b) => a.fare - b.fare)[0]
   const free = cab.seats - cab.members.length
   return (
-    <Link to="/trips" className={s.summary}>
+    <Link to="/rides/trips" className={s.summary}>
       <span>{cab.booked ? `Booked, ${cab.plate}. ₹${cab.share} each.` : free > 0 ? `${free === 1 ? '1 seat' : `${free} seats`} free.` : 'Full.'}</span>
       {!cab.booked && <span>{cab.meet ? `Pickup: ${cab.meet.name.split(',')[0]}.` : 'No pickup chosen yet.'}</span>}
       {!cab.booked && best && <span>Cheapest: {best.app} ₹{best.fare}, ₹{Math.ceil(best.fare / cab.members.length)} each.</span>}

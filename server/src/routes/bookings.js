@@ -82,7 +82,7 @@ bookings.post('/', async (req, res) => {
     ride: ride._id, driver: ride.driver, rider: req.user._id, date, time: ride.time, from, stops, to,
     km: match.km, fare: match.fare, payment: match.fare ? 'due' : 'free', pin: String(randomInt(1000, 10000)),
   })
-  await tell([ride.driver], `${req.user.name} asked for a seat`, '/trips')
+  await tell([ride.driver], `${req.user.name} asked for a seat`, '/rides/trips')
   res.status(201).json({ ok: true })
 })
 
@@ -110,6 +110,6 @@ bookings.post('/:id/:action', async (req, res) => {
   if (!before) fail(409, 'This has already changed. Check the latest status.')
 
   notify(me)
-  await tell([booking.rider.equals(me) ? booking.driver : booking.rider], `${req.user.name} ${says}`, '/trips')
+  await tell([booking.rider.equals(me) ? booking.driver : booking.rider], `${req.user.name} ${says}`, '/rides/trips')
   res.json({ ok: true })
 })

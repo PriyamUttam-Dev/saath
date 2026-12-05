@@ -6,6 +6,7 @@ import Face from './Face.jsx'
 import s from './app.module.css'
 
 const ICONS = {
+  home: 'M4 11l8-7 8 7v9h-5v-6h-6v6H4z',
   commute: 'M3 19a2 2 0 1 0 0-.1M17 5a2 2 0 1 0 0-.1M7 19h9a3.5 3.5 0 0 0 0-7H8a3.5 3.5 0 0 1 0-7h9',
   trips: 'M4 16v-4l2-5h12l2 5v4zM4 16v2M20 16v2M4 12h16',
   people: 'M9 12a4 4 0 1 0 0-8a4 4 0 0 0 0 8M2 20c0-4 3-6 7-6s7 2 7 6M16 4a4 4 0 0 1 0 8M19 15c2 1 3 3 3 5',
@@ -99,4 +100,24 @@ export function Pay({ to, amount }) {
       </div>
     </div>
   )
+}
+
+// What someone is here for. The server keeps the same keys.
+export const INTENTS = {
+  job: 'Looking for a job',
+  refer: 'Open to giving referrals',
+  mentor: 'Happy to mentor',
+  cofounder: 'Looking for co-founders',
+  industry: 'Meeting people in my industry',
+  connect: 'Making professional connections',
+}
+
+// Links are { app, url }. Older profiles saved bare links, named here after their website.
+export function asLink(link) {
+  if (typeof link !== 'string') return link
+  try {
+    return { app: new URL(link).hostname.replace('www.', ''), url: link }
+  } catch {
+    return null
+  }
 }

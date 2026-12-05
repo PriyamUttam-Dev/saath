@@ -56,7 +56,7 @@ admin.post('/disputes/:id/settle', async (req, res) => {
     { refund: 'settled', $push: { history: { action: 'settle', by: req.user._id, at: new Date() } } },
   )
   if (!booking) fail(409, 'This dispute is already settled')
-  await tell([booking.rider, booking.driver], 'An admin settled your refund', '/trips')
+  await tell([booking.rider, booking.driver], 'An admin settled your refund', '/rides/trips')
   res.json({ ok: true })
 })
 

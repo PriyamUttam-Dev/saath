@@ -21,3 +21,7 @@ services:
         sync: false
       - key: ADMIN_EMAILS
         sync: false
+      - key: TURN_KEY_ID
+        sync: false
+      - key: TURN_KEY_API_TOKEN
+        sync: false

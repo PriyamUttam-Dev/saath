@@ -4,7 +4,7 @@ import { distance } from '../geo.js'
 import { fail } from '../http.js'
 import mongoose from 'mongoose'
 import { daysAgo } from '../dates.js'
-import { Booking, Cab, Connection, GroupMessage, hiddenFrom, mayTalk, Message, Notification, pairKey, PUBLIC, Report, Ride, User } from '../models.js'
+import { Booking, Cab, Connection, GroupMessage, hiddenFrom, mayTalk, Message, Notification, pairKey, PUBLIC, Referral, Report, Ride, User } from '../models.js'
 import { notify } from '../realtime.js'
 import { tell } from '../tell.js'
 
@@ -21,7 +21,7 @@ const roleScore = (wanted, role) => {
 
 async function findPerson(req) {
   const hidden = await hiddenFrom(req.user)
-  const person = await User.findOne({ _id: req.params.id, name: { $exists: true }, suspended: false }).select(`${PUBLIC} location`)
+  const person = await User.findOne({ _id: req.params.id, name: { $exists: true }, suspended: false }).select(`${PUBLIC} location resume resumePublic`)
   if (!person || person._id.equals(req.user._id) || hidden.some((id) => id.equals(person._id))) fail(404, 'Person not found')
   return person
 }
@@ -30,20 +30,24 @@ export const people = Router()
 
 people.get('/', async (req, res) => {
   const { tab, q, role } = z.object({
-    tab: z.enum(['work', 'nearby', 'other']), q: z.string().trim().max(60).optional(), role: z.string().max(120).optional(),
+    tab: z.enum(['work', 'nearby', 'other', 'referrals']), q: z.string().trim().max(60).optional(), role: z.string().max(120).optional(),
   }).parse(req.query)
   const match = q && { $regex: RegExp.escape(q), $options: 'i' }
   const me = req.user._id
   const { coordinates } = req.user.location
   // $nearSphere also sorts by distance, so people at the same workplace come first.
-  const location = tab !== 'other'
-    ? { $nearSphere: { $geometry: { type: 'Point', coordinates }, $maxDistance: (tab === 'work' ? SAME_PLACE_KM : NEARBY_KM) * 1000 } }
-    : { $not: { $geoWithin: { $centerSphere: [coordinates, NEARBY_KM / EARTH_KM] } } }
+  // People open to giving referrals come from anywhere, closest first.
+  const near = (km) => ({ $nearSphere: { $geometry: { type: 'Point', coordinates }, ...(km && { $maxDistance: km * 1000 }) } })
+  const location = {
+    work: near(SAME_PLACE_KM), nearby: near(NEARBY_KM), referrals: near(),
+    other: { $not: { $geoWithin: { $centerSphere: [coordinates, NEARBY_KM / EARTH_KM] } } },
+  }[tab]
   const query = User.find({
     _id: { $nin: [me, ...(await hiddenFrom(req.user))] },
     name: { $exists: true },
     suspended: false,
     location,
+    ...(tab === 'referrals' && { workStatus: 'working', intents: 'refer' }),
     ...(q && { $or: [{ name: match }, { company: match }, { role: match }, { hub: match }, { skills: match }] }),
   }).select(PUBLIC).limit(500).lean()
   const matches = await (tab === 'other' ? query.sort('hub name') : query)
@@ -66,8 +70,11 @@ people.get('/:id', async (req, res) => {
   const person = await findPerson(req)
   const link = await Connection.findOne({ pair: pairKey(req.user._id, person._id) })
   const connection = !link ? 'none' : link.accepted ? 'connected' : link.from.equals(req.user._id) ? 'sent' : 'received'
-  const { location, ...shown } = person.toObject()
-  res.json({ ...shown, connection, canChat: await mayTalk(req.user, person._id) })
+  const { location, resume, resumePublic, ...shown } = person.toObject()
+  const asked = await Referral.findOne({ from: req.user._id, to: person._id }).sort('-_id').select('role status')
+  // Their resume shows if they chose to share it, or if they asked you for a referral.
+  const resumeShown = Boolean(resume) && (resumePublic || Boolean(await Referral.exists({ from: person._id, to: req.user._id, status: { $ne: 'declined' } })))
+  res.json({ ...shown, connection, canChat: await mayTalk(req.user, person._id), resume: resumeShown, asked })
 })
 
 // Sends a request, or accepts theirs if they asked first.

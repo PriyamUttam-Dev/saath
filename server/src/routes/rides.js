@@ -74,7 +74,7 @@ rides.patch('/:id', async (req, res) => {
     // Riders already asked for this time, so their trips move with it and they're told.
     await Booking.updateMany({ _id: { $in: seats.map((seat) => seat._id) } }, { time: next.time })
     const riders = [...new Set(seats.map((seat) => String(seat.rider?._id)).filter((id) => id !== 'undefined'))]
-    await tell(riders, `${req.user.name} now leaves at ${next.time}`, '/trips')
+    await tell(riders, `${req.user.name} now leaves at ${next.time}`, '/rides/trips')
   }
   res.json({ ok: true })
 })

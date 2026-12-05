@@ -1,12 +1,13 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
+import { api } from './api.js'
 import Face from './Face.jsx'
 import { socket } from './live.js'
 import { Icon } from './parts.jsx'
 import s from './app.module.css'
 
 // Calls run browser to browser (WebRTC), so the server never hears them and nobody sees a phone number.
-// A public STUN server helps the two browsers find each other. Some mobile networks need a relay (TURN) too.
-const ICE = [{ urls: 'stun:stun.l.google.com:19302' }]
+// The server says how to find each other: a public STUN server, plus a relay (TURN) for strict networks when set up.
+const STUN = [{ urls: 'stun:stun.l.google.com:19302' }]
 const RING_MS = 30e3
 const SAYS = {
   offline: (name) => `${name} isn’t on Saath right now. We told them you called.`,
@@ -62,8 +63,12 @@ export function Calls({ children }) {
   const send = (message) => socket.emit('call', message)
 
   const connect = useCallback(async (person) => {
-    stream.current = await navigator.mediaDevices.getUserMedia({ audio: true })
-    const pc = new RTCPeerConnection({ iceServers: ICE })
+    const [media, ice] = await Promise.all([
+      navigator.mediaDevices.getUserMedia({ audio: true }),
+      api('/calls/ice').then((reply) => reply.iceServers, () => STUN),
+    ])
+    stream.current = media
+    const pc = new RTCPeerConnection({ iceServers: ice })
     peer.current = pc
     stream.current.getTracks().forEach((track) => pc.addTrack(track, stream.current))
     pc.onicecandidate = ({ candidate }) => candidate && send({ type: 'ice', to: person._id, candidate: candidate.toJSON() })

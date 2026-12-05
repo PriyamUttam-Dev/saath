@@ -214,19 +214,37 @@ test('people are split into nearby and other workplaces', async () => {
   assert.equal((await me('/people?tab=nearby')).data[0].location, undefined)
 })
 
-test('profile links must be web pages, and a saved commute stays private', async () => {
+test('profiles have up to 8 named links, intents, and a resume only shown when shared', async () => {
   const spot = { name: 'Quiet office', lat: 12, lng: 80 }
   const me = await login(undefined, { hub: spot })
   const other = await login(undefined, { hub: spot })
   const { data } = await me('/me')
-  const save = async (links) => (await me('/me', { name: data.name, phone: data.phone, workStatus: 'working', hub: spot, links }, 'PUT')).status
-  for (const bad of ['javascript:alert(1)', 'http://example.com', 'not a link']) assert.equal(await save([bad]), 400)
-  assert.equal(await save(['github.com/test']), 200)
+  const save = async (extra) => (await me('/me', { name: data.name, phone: data.phone, workStatus: 'working', hub: spot, ...extra }, 'PUT')).status
+  for (const bad of ['javascript:alert(1)', 'http://example.com', 'not a link']) assert.equal(await save({ links: [{ app: 'X', url: bad }] }), 400)
+  assert.equal(await save({ links: [{ app: '', url: 'x.com/me' }] }), 400)
+  const nine = Array.from({ length: 9 }, (_, i) => ({ app: `App ${i}`, url: `example.com/${i}` }))
+  assert.equal(await save({ links: nine }), 400)
+  assert.equal(await save({ links: nine.slice(0, 8) }), 200)
+  assert.equal(await save({ intents: ['cheese'] }), 400)
+  const links = [{ app: 'LeetCode', url: 'leetcode.com/u/test' }, { app: 'X', url: 'x.com/test' }]
+  assert.equal(await save({ links, intents: ['refer', 'mentor'] }), 200)
   assert.equal((await me('/me/commute', { home: A, leave: '09:00', back: '18:30', days: [] }, 'PUT')).status, 400)
-  assert.equal((await me('/me/commute', { home: A, leave: '09:00', back: '18:30', days: [1] }, 'PUT')).status, 200)
-  assert.equal((await me('/me')).data.commute.home.name, 'A')
+  // Weekdays when no days are given.
+  assert.equal((await me('/me/commute', { home: A, leave: '09:00', back: '18:30' }, 'PUT')).status, 200)
+  assert.deepEqual((await me('/me')).data.commute.days, [1, 2, 3, 4, 5])
   const [seen] = (await other('/people?tab=work')).data
-  assert.deepEqual([seen.links, seen.commute], [['https://github.com/test'], undefined])
+  assert.deepEqual([seen.links, seen.intents, seen.commute], [[{ app: 'LeetCode', url: 'https://leetcode.com/u/test' }, { app: 'X', url: 'https://x.com/test' }], ['refer', 'mentor'], undefined])
+  // Open to referrals, so they show under Referrals for people anywhere.
+  assert.ok((await other('/people?tab=referrals')).data.some((person) => person._id === me.id))
+
+  // A resume stays private until its owner shares it on their profile.
+  const pdf = new Blob(['%PDF-1.4 test'], { type: 'application/pdf' })
+  assert.equal((await me('/resumes', pdf, 'PUT')).status, 200)
+  assert.equal((await other(`/people/${me.id}`)).data.resume, false)
+  assert.equal((await other(`/resumes/${me.id}`)).status, 404)
+  assert.equal(await save({ resumePublic: true }), 200)
+  assert.equal((await other(`/people/${me.id}`)).data.resume, true)
+  assert.equal((await other(`/resumes/${me.id}`)).status, 200)
 })
 
 test('people with the chosen job role come first', async () => {
@@ -480,9 +498,21 @@ test('calls only connect people who may talk, and a call to someone away becomes
   const [sneaked] = await Promise.all([next(car), outsider.emit('call', { type: 'ice', to: driver.id, candidate: { candidate: 'x' } })])
   assert.equal(sneaked, null)
 
-  // Someone sharing a ride can.
-  const [ringing] = await Promise.all([next(car), seat.emit('call', { type: 'offer', to: driver.id, sdp })])
+  // Someone sharing a ride can, and connection details sent straight after the offer still arrive, after it.
+  const two = (socket) => new Promise((done) => {
+    const got = []
+    const heard = (message) => got.push(message) === 2 && finish()
+    const finish = () => { clearTimeout(timer); socket.off('call', heard); done(got) }
+    const timer = setTimeout(finish, 400)
+    socket.on('call', heard)
+  })
+  const candidate = { candidate: 'candidate:1 1 udp 1 192.0.2.1 5000 typ host', sdpMid: '0', sdpMLineIndex: 0 }
+  const heard = two(car)
+  seat.emit('call', { type: 'offer', to: driver.id, sdp })
+  seat.emit('call', { type: 'ice', to: driver.id, candidate })
+  const [ringing, details] = await heard
   assert.equal(ringing.type, 'offer')
+  assert.equal(details?.type, 'ice')
   assert.equal(ringing.from._id, rider.id)
   // The driver can decline before answering.
   const [declined] = await Promise.all([next(seat), car.emit('call', { type: 'end', to: rider.id, reason: 'declined' })])

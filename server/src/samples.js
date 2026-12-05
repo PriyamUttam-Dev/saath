@@ -28,6 +28,12 @@ const PEOPLE = [
   ['Pooja', 'Sector 63, Noida', 'Accountant', 'an electronics company', 'Tally, Excel, Tax', 'Cooking, Music', 'accounting exams while working'],
 ]
 
+// What sample people are here for, so Network and Referrals have examples.
+const HERE_FOR = {
+  Rohit: ['refer', 'connect'], Nisha: ['refer', 'mentor'], Dev: ['refer', 'industry'], Sana: ['refer'],
+  Ananya: ['mentor', 'industry'], Arjun: ['mentor'], Kabir: ['cofounder', 'connect'], Meher: ['industry'],
+}
+
 // Log in with a first name, such as ananya@example.com.
 export async function addSamplePeople() {
   for (const [name, hub, role, company, skills, interests, askMe] of PEOPLE) {
@@ -36,6 +42,7 @@ export async function addSamplePeople() {
         name, hub, role, company, skills, interests, askMe, location: { type: 'Point', coordinates: PLACES[hub] }, workStatus: 'working', isDemo: true,
         upiId: 'sample@example', about: 'Sample profile for trying out Saath.',
       },
+      $set: { intents: HERE_FOR[name] ?? ['connect'] },
     }, { upsert: true })
   }
 }

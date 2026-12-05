@@ -6,19 +6,21 @@ Share the ride to work, and meet people from other companies near your workplace
 
 ## Features
 
-- Email login with one-time codes, and profiles
-- Save your commute once, then see the best ride to work and home for each day
+- Four places: Home, Rides, Network and Profile, with chats and notifications as icons at the top
+- Sign up in three short steps: email, the basics, and what brings you here
+- Home shows your next commute, the best ride each way, and real counts of rides and people that match you
 - Search for a pickup and drop, with up to 3 stops in between, like Rapido. The map appears once your trip starts, and the driver and rider see each other move on it. From an hour before pickup, the driver can see where the rider is waiting. Every place field can use where you are now.
 - Offer a ride once or every week, free or up to ₹3 per km. Change the time, days, seats or price later, and see who's coming on each day.
 - Find rides that pass within 1 km of both your stops, even if the driver goes further, then ask for a seat
 - Share an auto or cab with anyone whose way passes yours. It stays open until it's full; then the group agrees on one pickup, compares Uber, Rapido and Ola prices with each person's share, books it, and splits the fare.
 - Set times with a tap: common times and the next free ones as buttons, plus 15-minute steps
 - Pay the driver by UPI, with refunds and disputes
-- Meet people nearby or at your workplace, one profile at a time, with skills, interests and links. Connect, then chat. Tap anyone's name to see their profile.
+- Network: people nearby, at your workplace, or open to referrals, as cards you can scan. Say what you're here for (a job, giving referrals, mentoring, co-founders and more). Connect, then chat.
+- Full profiles from any name: what they're here for, experience, skills, up to 8 named links (LinkedIn, X, Reddit, LeetCode…) and their resume if they share it
 - A group chat for everyone on the same ride or cab
-- Voice calls inside Saath, browser to browser, so nobody sees your number
-- Notifications, with alerts on your device while Saath is closed
-- Ask for referrals and share a resume privately
+- Voice calls inside Saath, browser to browser, so nobody sees your number. With a Cloudflare TURN key, calls also connect on networks that block a direct path.
+- Notifications pop up on open pages, and alert your device while Saath is closed
+- Ask for referrals; your resume is private to people you ask, unless you show it on your profile
 - Admin dashboard with active users, payments, disputes and reports
 
 ## Tech stack
@@ -54,6 +56,22 @@ By default the app uses a local database. To use [Atlas](https://www.mongodb.com
 ## Put it online
 
 `render.yaml` sets up [Render](https://render.com). Create a Blueprint from this repo, fill in the values it asks for, and allow Render's IP addresses in Atlas. Render's free plan blocks normal email sending, so login codes go through [Brevo](https://www.brevo.com). Give Brevo a key that can only send transactional email, verify `GMAIL_USER` as a sender, and leave Brevo's IP blocking off, because Render has no fixed address.
+
+## iPhone app
+
+`client/ios` is a [Capacitor](https://capacitorjs.com) app that opens the live site. It needs Xcode from the Mac App Store, with:
+
+```bash
+sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
+```
+
+Then open it in Xcode and press Run:
+
+```bash
+npm run ios
+```
+
+The app loads https://saath-kc8n.onrender.com, so web changes reach it once they're deployed. To publish it, you need an Apple Developer account. The icon and splash screen come from `client/resources`.
 
 ## Test
 

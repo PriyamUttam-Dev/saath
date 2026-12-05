@@ -41,11 +41,10 @@ export default function Trips() {
   ]
 
   return (
-    <div className={s.narrow}>
-      <h1>Your trips</h1>
+    <div>
       {trips.isPending && <Bones />}
       {(trips.error ?? rides.error) && <p className={s.error} role="alert">{(trips.error ?? rides.error).message}</p>}
-      {trips.data?.length === 0 && cabs.data?.length === 0 && <div className={s.empty}><p>You have no trips yet.</p><div className={s.actions}><Link className={s.button} to="/">See today’s rides</Link><Link className={`${s.button} ${s.plain}`} to="/rides" state={{ mode: 'offer' }}>Offer your car</Link></div></div>}
+      {trips.data?.length === 0 && cabs.data?.length === 0 && <div className={s.empty}><p>You have no trips yet.</p><div className={s.actions}><Link className={s.button} to="/rides">Find a ride</Link><Link className={`${s.button} ${s.plain}`} to="/rides" state={{ mode: 'offer' }}>Offer a seat</Link></div></div>}
       <MyCabs />
       {groups.map(([title, list]) => list?.length > 0 && (
         <section key={title}>

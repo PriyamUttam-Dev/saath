@@ -23,13 +23,21 @@ export function startRealtime(server) {
   io.on('connection', (socket) => {
     socket.join(socket.data.userId)
     socket.on('where', (data) => shareWhere(socket, data).catch((err) => console.error('Position failed', err.message)))
-    socket.on('call', (data) => relayCall(socket, data).catch((err) => console.error('Call failed', err.message)))
+    // One page's call messages are handled in order. Connection details (ICE) follow the offer within milliseconds,
+    // and would be dropped if they overtook the offer while its permission check waits on the database.
+    let calls = Promise.resolve()
+    socket.on('call', (data) => { calls = calls.then(() => relayCall(socket, data)).catch((err) => console.error('Call failed', err.message)) })
   })
 }
 
 // Tells people's open pages to fetch fresh data. It carries no private data itself.
 export function notify(...userIds) {
   io?.to(userIds.map(String)).emit('change')
+}
+
+// Pops up a notification on people's open pages, the same text they'd find under the bell.
+export function alert(userIds, message) {
+  io?.to(userIds.map(String)).emit('alert', message)
 }
 
 const minutes = (time) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5))
@@ -96,4 +104,22 @@ async function relayCall(socket, data) {
   // Another of their pages answered, so the rest stop ringing.
   if (type === 'answer') socket.to(me).emit('call', { type: 'end', from: { _id: to }, reason: 'answered-elsewhere' })
   io.to(to).emit('call', { ...message.data, from: { _id: me, name: user.name } })
+}
+
+// Where two phones look for each other. STUN finds each one's public address. Some mobile networks and office
+// firewalls block a direct path, so with a Cloudflare TURN key the audio can go through Cloudflare's relay instead.
+const STUN = [{ urls: 'stun:stun.l.google.com:19302' }]
+export async function iceServers(req, res) {
+  const { TURN_KEY_ID: key, TURN_KEY_API_TOKEN: token } = process.env
+  if (!key || !token) return res.json({ iceServers: STUN })
+  // shortcut: fresh relay credentials for each call; cache them per person if calls get busy.
+  const reply = await fetch(`https://rtc.live.cloudflare.com/v1/turn/keys/${key}/credentials/generate-ice-servers`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ttl: 4 * 60 * 60 }),
+    signal: AbortSignal.timeout(5000),
+  }).catch(() => null)
+  const servers = reply?.ok && (await reply.json().catch(() => null))?.iceServers
+  if (!servers) console.error('TURN credentials failed', reply?.status)
+  res.json({ iceServers: servers || STUN })
 }

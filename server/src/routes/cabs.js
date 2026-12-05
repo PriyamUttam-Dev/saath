@@ -17,7 +17,7 @@ const newCab = search.extend({ time, seats })
 const APPS = ['Uber', 'Rapido', 'Ola', 'Other']
 const OPEN = { booked: false, cancelled: false }
 const groupChat = (cab) => `/chats/group/cab.${cab._id}`
-const tellOthers = (req, cab, says, url = '/trips') => tell(
+const tellOthers = (req, cab, says, url = '/rides/trips') => tell(
   cab.members.map((member) => member.user).filter((user) => !user.equals(req.user._id)), `${req.user.name} ${says}`, url,
 )
 
@@ -105,7 +105,7 @@ cabs.post('/:id/leave', async (req, res) => {
   )
   if (!cab) fail(409, 'This cab is already booked or cancelled')
   if (leaving) await tellOthers(req, cab, 'left your shared cab')
-  else await tell([user], `${req.user.name} removed you from a shared cab`, '/trips')
+  else await tell([user], `${req.user.name} removed you from a shared cab`, '/rides/trips')
   res.json({ ok: true })
 })
 

@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { useEffect } from 'react'
-import { Link, Navigate, NavLink, Route, Routes, useLocation } from 'react-router'
+import { useEffect, useState } from 'react'
+import { Link, Navigate, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router'
 import { api, useGet, useMe } from './api.js'
 import Face from './Face.jsx'
 import { Calls } from './Call.jsx'
@@ -14,9 +14,7 @@ import Notifications from './pages/Notifications.jsx'
 import People, { PersonPage } from './pages/People.jsx'
 import Privacy from './pages/Privacy.jsx'
 import Profile from './pages/Profile.jsx'
-import Referrals from './pages/Referrals.jsx'
 import Rides from './pages/Rides.jsx'
-import Trips from './pages/Trips.jsx'
 import s from './app.module.css'
 
 export default function App() {
@@ -55,15 +53,17 @@ function LoggedIn({ me }) {
     <div className={s.app}>
       <Calls>
         <Header>
+          {/* Four places to go. Chats and alerts sit beside them as icons. */}
           <nav aria-label="Main">
-            <NavLink to="/" end><Icon name="commute" />Commute</NavLink>
-            <NavLink to="/rides" className={s.laptop}>Rides</NavLink>
-            <NavLink to="/trips"><Icon name="trips" />Trips</NavLink>
-            <NavLink to="/people"><Icon name="people" />People</NavLink>
-            <NavLink to="/referrals" className={s.laptop}>Referrals</NavLink>
-            <NavLink to="/chats"><Icon name="chats" />Chats{unread > 0 && <b aria-label={`${unread} unread`}>{unread}</b>}</NavLink>
-            <NavLink to="/profile" className={s.phone}><Icon name="you" />You</NavLink>
+            <NavLink to="/" end><Icon name="home" />Home</NavLink>
+            <NavLink to="/rides"><Icon name="trips" />Rides</NavLink>
+            <NavLink to="/people"><Icon name="people" />Network</NavLink>
+            <NavLink to="/profile"><Icon name="you" />Profile</NavLink>
           </nav>
+          <NavLink to="/chats" className={s.bell} aria-label={`Chats${unread ? `, ${unread} unread` : ''}`}>
+            <Icon name="chats" />
+            {unread > 0 && <b>{unread}</b>}
+          </NavLink>
           <NavLink to="/notifications" className={s.bell} aria-label={`Notifications${news ? `, ${news} new` : ''}`}>
             <Icon name="bell" />
             {news > 0 && <b>{news}</b>}
@@ -74,18 +74,20 @@ function LoggedIn({ me }) {
           <Routes>
             <Route path="/" element={<Commute />} />
             <Route path="/rides" element={<Rides />} />
-            <Route path="/trips" element={<Trips />} />
+            <Route path="/rides/trips" element={<Rides tab="trips" />} />
+            <Route path="/trips" element={<Navigate to="/rides/trips" replace />} />
             <Route path="/people" element={<People />} />
             <Route path="/people/:id" element={<PersonPage />} />
             <Route path="/chats/:id?" element={<Chats />} />
             <Route path="/chats/group/:group" element={<Chats />} />
             <Route path="/notifications" element={<Notifications />} />
-            <Route path="/referrals" element={<Referrals />} />
+            <Route path="/referrals" element={<Navigate to="/people?tab=referrals" replace />} />
             <Route path="/profile" element={<Profile />} />
             {me.isAdmin && <Route path="/admin" element={<Admin />} />}
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </main>
+        <Popup />
       </Calls>
     </div>
   )
@@ -107,4 +109,29 @@ function useLiveUpdates() {
       socket.off('change', change).off('connect_error', refused).disconnect()
     }
   }, [client])
+}
+
+// A notification pops up on open pages, so nobody has to watch the bell. It leaves by itself after a few seconds.
+function Popup() {
+  const [alert, setAlert] = useState(null)
+  const navigate = useNavigate()
+  useEffect(() => {
+    const show = (message) => setAlert({ ...message, key: Date.now() })
+    socket.on('alert', show)
+    return () => socket.off('alert', show)
+  }, [])
+  useEffect(() => {
+    if (!alert) return
+    const gone = setTimeout(() => setAlert(null), 6000)
+    return () => clearTimeout(gone)
+  }, [alert])
+  if (!alert) return null
+  return (
+    <div key={alert.key} className={s.popup} role="status">
+      <button type="button" onClick={() => { setAlert(null); navigate(alert.url) }}>
+        <Icon name="bell" /><span>{alert.text}</span>
+      </button>
+      <button type="button" className={s.icon} aria-label="Close" onClick={() => setAlert(null)}><Icon name="close" /></button>
+    </div>
+  )
 }

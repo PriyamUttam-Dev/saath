@@ -8,24 +8,25 @@ import Face from '../Face.jsx'
 import PlaceField from '../PlaceField.jsx'
 import TimeField from '../TimeField.jsx'
 import { ShareCab } from './Cabs.jsx'
+import Trips from './Trips.jsx'
 import s from '../app.module.css'
 
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 const MAX_STOPS = 3
 
-const MODES = {
-  find: ['I need a seat', 'Find a ride', Find],
-  offer: ['I’m driving', 'Offer a ride', Offer],
-  cab: ['Share a cab', 'Share a cab', ShareCab],
-}
+const MODES = { find: Find, cab: ShareCab, offer: Offer }
 
 export const routeOf = (points) => `/places/route?points=${points.map(({ lng, lat }) => `${lng},${lat}`).join(';')}`
 
-export default function Rides() {
-  // The Commute page can open this with the places and date filled in.
+// Rides: find one (a seat in a car or a shared cab), offer your car, or see your trips.
+export default function Rides({ tab }) {
+  // Home can open this with the places and date filled in.
   const { state } = useLocation()
+  const navigate = useNavigate()
   const [mode, setMode] = useState(MODES[state?.mode] ? state.mode : 'find')
-  const [, title, Form] = MODES[mode]
+  const Form = MODES[mode]
+  const open = (next) => (tab === 'trips' ? navigate('/rides', { state: { mode: next } }) : setMode(next))
+  const tabs = [['find', 'Find a ride', mode !== 'offer'], ['offer', 'Offer a seat', mode === 'offer'], ['trips', 'Your trips']]
   const [from, setFrom] = useState(state?.from ?? null)
   const [to, setTo] = useState(state?.to ?? null)
   // Each stop keeps its own id, so removing one in the middle doesn't mix up the others.
@@ -38,12 +39,20 @@ export default function Rides() {
 
   return (
     <div className={s.narrow}>
-      <h1>{title}</h1>
+      <h1>Rides</h1>
       <div className={s.tabs} style={{ marginTop: 16 }}>
-        {Object.entries(MODES).map(([key, [label]]) => (
-          <button key={key} type="button" aria-pressed={mode === key} onClick={() => setMode(key)}>{label}</button>
+        {tabs.map(([key, label, on]) => (
+          <button key={key} type="button" aria-pressed={key === 'trips' ? tab === 'trips' : tab !== 'trips' && on}
+            onClick={() => (key === 'trips' ? navigate('/rides/trips') : open(key))}>{label}</button>
         ))}
       </div>
+      {tab === 'trips' ? <Trips /> : <>
+      {mode !== 'offer' && (
+        <div className={`${s.choice} ${s.kind}`} role="group" aria-label="How you want to go">
+          <button type="button" aria-pressed={mode === 'find'} onClick={() => setMode('find')}>A seat in someone’s car</button>
+          <button type="button" aria-pressed={mode === 'cab'} onClick={() => setMode('cab')}>Share a cab</button>
+        </div>
+      )}
       <div className={s.form}>
         <ol className={s.ends}>
           <li><PlaceField label="Pickup" place={from} onPick={setFrom} autoFocus={!from} /></li>
@@ -64,6 +73,7 @@ export default function Rides() {
         {route.data && <p className={s.route}>{route.data.km} km, about {route.data.minutes} minutes without traffic</p>}
       </div>
       <Form from={from} stops={chosen} to={to} km={route.data?.km} date={state?.date} />
+      </>}
     </div>
   )
 }
@@ -116,7 +126,7 @@ function Find({ from, stops, to, date: wanted }) {
                       <Face person={ride.driver} size={48} />
                       <div><strong>{ride.driver.name}</strong> <Sample person={ride.driver} /><br /><small>{formatWork(ride.driver)} (not verified)</small></div>
                     </div>
-                    {asked(ride) ? <Link to="/trips">Asked. See your trip</Link>
+                    {asked(ride) ? <Link to="/rides/trips">Asked. See your trip</Link>
                       : <Action to="/bookings" body={{ ...search, rideId: ride._id }}>Ask {ride.driver.name} for a seat</Action>}
                     <small>You pay after the ride, by UPI.</small>
                   </div>
@@ -155,7 +165,7 @@ function Offer({ from, stops, to, km }) {
       from, stops, to, time: form.get('time'), seats: form.get('seats'), pricePerKm: price,
       ...(repeats ? { days: form.getAll('days').map(Number) } : { date }),
     }
-    send.mutate(['/rides', ride], { onSuccess: () => navigate('/trips') })
+    send.mutate(['/rides', ride], { onSuccess: () => navigate('/rides/trips') })
   }
 
   return (
