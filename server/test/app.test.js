@@ -446,3 +446,125 @@ test('before pickup only the driver sees the rider, and only from an hour before
   assert.equal(await tell(await connect(driver), seat), null)
   for (const socket of sockets) socket.disconnect()
 })
+
+test('calls only connect people who may talk, and a call to someone away becomes a missed call', async () => {
+  const [driver, rider, stranger] = [await login(), await login(), await login()]
+  await book(rider, await addRide(driver))
+  const sockets = []
+  const connect = async (who) => {
+    const socket = io(base.replace('/api', ''), { path: '/api/live', extraHeaders: { cookie: who.cookies() }, transports: ['websocket'] })
+    await new Promise((done, failed) => socket.once('connect', done).once('connect_error', failed))
+    sockets.push(socket)
+    return socket
+  }
+  const next = (socket) => new Promise((done) => {
+    const timer = setTimeout(() => done(null), 400)
+    socket.once('call', (message) => { clearTimeout(timer); done(message) })
+  })
+  const sdp = { type: 'offer', sdp: 'v=0' }
+
+  // Nobody is online for the driver yet: the rider hears they're away, and the driver gets a missed call.
+  const seat = await connect(rider)
+  const [away] = await Promise.all([next(seat), seat.emit('call', { type: 'offer', to: driver.id, sdp })])
+  assert.equal(away.reason, 'offline')
+  // Pages match the reply to the call by the other person's id.
+  assert.equal(away.from._id, driver.id)
+  assert.ok((await driver('/notifications')).data.some((note) => note.text.startsWith('Missed call from')))
+
+  const car = await connect(driver)
+  const outsider = await connect(stranger)
+  // A stranger can't ring the driver, or slip in setup messages.
+  const [refused, driverHeard] = await Promise.all([next(outsider), next(car), outsider.emit('call', { type: 'offer', to: driver.id, sdp })])
+  assert.equal(refused.reason, 'not-allowed')
+  assert.equal(driverHeard, null)
+  const [sneaked] = await Promise.all([next(car), outsider.emit('call', { type: 'ice', to: driver.id, candidate: { candidate: 'x' } })])
+  assert.equal(sneaked, null)
+
+  // Someone sharing a ride can.
+  const [ringing] = await Promise.all([next(car), seat.emit('call', { type: 'offer', to: driver.id, sdp })])
+  assert.equal(ringing.type, 'offer')
+  assert.equal(ringing.from._id, rider.id)
+  // The driver can decline before answering.
+  const [declined] = await Promise.all([next(seat), car.emit('call', { type: 'end', to: rider.id, reason: 'declined' })])
+  assert.equal(declined.reason, 'declined')
+  await Promise.all([next(car), seat.emit('call', { type: 'offer', to: driver.id, sdp })])
+  const [answered] = await Promise.all([next(seat), car.emit('call', { type: 'answer', to: rider.id, sdp: { type: 'answer', sdp: 'v=0' } })])
+  assert.equal(answered.type, 'answer')
+  const [ended] = await Promise.all([next(car), seat.emit('call', { type: 'end', to: driver.id, reason: 'hangup' })])
+  assert.equal(ended.reason, 'hangup')
+  for (const socket of sockets) socket.disconnect()
+})
+
+test('people going together share a group chat that outsiders can’t open', async () => {
+  const [driver, first, second, stranger] = [await login(), await login(), await login(), await login()]
+  const ride = await addRide(driver, { seats: 2 })
+  for (const rider of [first, second]) {
+    await book(rider, ride)
+    const { _id } = (await rider('/bookings')).data[0]
+    assert.equal((await driver(`/bookings/${_id}/accept`, {})).status, 200)
+  }
+  const group = `ride.${ride._id}.${tomorrow}`
+  const listed = (await first('/chats')).data.find((chat) => chat.group)
+  assert.equal(listed.group.id, group)
+  assert.equal((await first('/bookings')).data[0].riders, 2)
+
+  assert.equal((await stranger(`/chats/group/${group}`)).status, 404)
+  assert.equal((await stranger(`/chats/group/${group}`, { text: 'hi' })).status, 404)
+  assert.equal((await first(`/chats/group/${group}`, { text: 'I’ll wait at gate 2' })).status, 201)
+  const seen = (await second(`/chats/group/${group}`)).data
+  assert.equal(seen.members.length, 3)
+  assert.equal(seen.messages[0].text, 'I’ll wait at gate 2')
+  assert.equal((await driver('/chats')).data.find((chat) => chat.group).unread, 1)
+  assert.equal((await stranger('/chats')).data.some((chat) => chat.group), false)
+})
+
+test('a driver edits their ride, sees who is coming, and riders are told when the time moves', async () => {
+  const [driver, rider, stranger] = await Promise.all([login(), login(), login()])
+  const ride = await addRide(driver, { seats: 2 })
+  assert.equal((await book(rider, ride)).status, 201)
+  assert.equal((await driver(`/bookings/${(await rider('/bookings')).data[0]._id}/accept`, {})).status, 200)
+  const [mine] = (await driver('/rides/mine')).data
+  assert.deepEqual([mine.coming.length, mine.coming[0].rider._id, mine.seatsLeft[tomorrow]], [1, rider.id, 1])
+
+  const edit = (who, change) => who(`/rides/${ride._id}`, { time: '09:00', seats: 2, pricePerKm: 3, date: tomorrow, ...change }, 'PATCH')
+  assert.equal((await edit(stranger, {})).status, 404)
+  assert.equal((await edit(driver, { seats: 0 })).status, 400)
+  assert.equal((await edit(driver, { date: daysAgo(-2) })).status, 400) // the rider's day would vanish
+  assert.equal((await edit(driver, { time: '08:30', seats: 3 })).status, 200)
+  const [after] = (await driver('/rides/mine')).data
+  assert.deepEqual([after.time, after.seats, after.seatsLeft[tomorrow]], ['08:30', 3, 2])
+  assert.equal((await rider('/bookings')).data[0].time, '08:30')
+  assert.ok((await rider('/notifications')).data.some((note) => note.text.endsWith('now leaves at 08:30')))
+})
+
+test('a cab is open to anyone whose stops are on its way, and the group plans the pickup and price', async () => {
+  const [host, office, far] = await Promise.all([login(), login(), login()])
+  const cab = await Cab.create({
+    host: host.id, members: [{ user: host.id, from: A }], seats: 2, to: B, date: tomorrow, time: '09:00',
+    route: { coordinates: [[77.0, 28.5], [77.05, 28.5], [77.1, 28.5]] },
+  })
+  // Getting off halfway, like an office on the way, still fits. 1.1 km off the route doesn't.
+  const halfway = { name: 'Halfway', lat: 28.505, lng: 77.06 }
+  assert.equal((await far(`/cabs/${cab._id}/join`, { from: { ...A, lat: 28.51 }, to: halfway })).status, 404)
+  assert.equal((await office('/cabs/search', { from: A, to: halfway, date: tomorrow })).data.length, 1)
+  assert.equal((await office(`/chats/group/cab.${cab._id}`)).status, 404)
+  assert.equal((await office(`/cabs/${cab._id}/join`, { from: A, to: halfway })).status, 200)
+  assert.equal((await office('/cabs/search', { from: A, to: halfway, date: tomorrow })).data.length, 0) // full now
+  assert.ok((await host('/notifications')).data.some((note) => note.url === `/chats/group/cab.${cab._id}`))
+  assert.ok((await host('/chats')).data.some((chat) => chat.group?.id === `cab.${cab._id}`)) // a group of two, for planning
+
+  assert.equal((await host(`/cabs/${cab._id}`, { time: '09:30', seats: 1 }, 'PATCH')).status, 400) // two people already
+  assert.equal((await office(`/cabs/${cab._id}`, { time: '09:30', seats: 3 }, 'PATCH')).status, 404) // only the host
+  assert.equal((await host(`/cabs/${cab._id}`, { time: '09:30', seats: 3 }, 'PATCH')).status, 200)
+
+  const meet = { name: 'Metro gate 2', lat: 28.5, lng: 77.001 }
+  assert.equal((await far(`/cabs/${cab._id}/meet`, { meet })).status, 404)
+  assert.equal((await office(`/cabs/${cab._id}/meet`, { meet })).status, 200)
+  assert.equal((await office(`/cabs/${cab._id}/quote`, { app: 'Uber', fare: 400 })).status, 200)
+  assert.equal((await office(`/cabs/${cab._id}/quote`, { app: 'Uber', fare: 380 })).status, 200) // replaces the first
+  assert.equal((await host(`/cabs/${cab._id}/quote`, { app: 'Rapido', fare: 300 })).status, 200)
+  assert.equal((await host(`/cabs/${cab._id}/quote`, { app: 'Bus', fare: 30 })).status, 400)
+  const [mine] = (await office('/cabs')).data
+  assert.deepEqual([mine.time, mine.seats, mine.meet.name, mine.quotes.map((q) => q.fare).sort()], ['09:30', 3, 'Metro gate 2', [300, 380]])
+  assert.equal(mine.members.find((m) => m.user._id === office.id).to.name, 'Halfway')
+})

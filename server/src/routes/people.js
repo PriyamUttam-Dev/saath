@@ -1,9 +1,10 @@
 import { Router } from 'express'
 import { z } from 'zod'
-import { daysAgo } from '../dates.js'
 import { distance } from '../geo.js'
 import { fail } from '../http.js'
-import { Booking, Cab, Connection, hiddenFrom, Message, Notification, pairKey, PUBLIC, Report, User } from '../models.js'
+import mongoose from 'mongoose'
+import { daysAgo } from '../dates.js'
+import { Booking, Cab, Connection, GroupMessage, hiddenFrom, mayTalk, Message, Notification, pairKey, PUBLIC, Report, Ride, User } from '../models.js'
 import { notify } from '../realtime.js'
 import { tell } from '../tell.js'
 
@@ -60,6 +61,15 @@ people.get('/', async (req, res) => {
   }))
 })
 
+// One person's profile, opened by tapping their name anywhere.
+people.get('/:id', async (req, res) => {
+  const person = await findPerson(req)
+  const link = await Connection.findOne({ pair: pairKey(req.user._id, person._id) })
+  const connection = !link ? 'none' : link.accepted ? 'connected' : link.from.equals(req.user._id) ? 'sent' : 'received'
+  const { location, ...shown } = person.toObject()
+  res.json({ ...shown, connection, canChat: await mayTalk(req.user, person._id) })
+})
+
 // Sends a request, or accepts theirs if they asked first.
 people.post('/:id/connect', async (req, res) => {
   const person = await findPerson(req)
@@ -94,16 +104,69 @@ people.post('/:id/report', async (req, res) => {
 
 export const chats = Router()
 
-// People can chat once they're connected, or while they share a ride or cab.
 async function findChatPartner(req) {
   const person = await findPerson(req)
-  const ids = [req.user._id, person._id]
-  const allowed = (await Connection.exists({ pair: pairKey(...ids), accepted: true }))
-    ?? (await Booking.exists({ rider: { $in: ids }, driver: { $in: ids }, active: true }))
-    ?? (await Cab.exists({ 'members.user': { $all: ids }, cancelled: false, date: { $gte: daysAgo(7) } }))
-  if (!allowed) fail(403, 'Connect with this person before you chat')
+  if (!(await mayTalk(req.user, person._id))) fail(403, 'Connect with this person before you chat')
   return person
 }
+
+const GOING = ['accepted', 'riding', 'completed']
+const shortName = (place) => place.name.split(',')[0]
+
+// Everyone going together: the driver and riders of one ride on one day ("ride.<id>.<date>"),
+// or everyone in a shared cab ("cab.<id>"). Groups close a week after the day.
+async function findGroup(group) {
+  const [kind, id, date, extra] = group.split('.')
+  if (extra || !mongoose.isValidObjectId(id)) return null
+  if (kind === 'ride' && /^\d{4}-\d{2}-\d{2}$/.test(date) && date >= daysAgo(7)) {
+    const seats = await Booking.find({ ride: id, date, status: { $in: GOING } }).select('driver rider')
+    const ride = seats.length && await Ride.findById(id).select('from to')
+    if (!ride) return null
+    return { title: `${shortName(ride.from)} to ${shortName(ride.to)}`, date, members: [seats[0].driver, ...seats.map((seat) => seat.rider).filter(Boolean)] }
+  }
+  if (kind === 'cab' && !date) {
+    const cab = await Cab.findOne({ _id: id, cancelled: false, date: { $gte: daysAgo(7) } }).select('to date members')
+    return cab && { title: `Cab to ${shortName(cab.to)}`, date: cab.date, cab: id, members: cab.members.map((member) => member.user) }
+  }
+  return null
+}
+
+async function myGroup(req) {
+  const group = await findGroup(req.params.group)
+  if (!group?.members.some((id) => id.equals(req.user._id))) fail(404, 'Group not found')
+  return group
+}
+
+// The groups someone is in with at least two other people. With fewer, the normal chat is the same thing.
+async function myGroups(me) {
+  const seats = await Booking.find({ $or: [{ driver: me }, { rider: me }], status: { $in: GOING }, date: { $gte: daysAgo(7) } }).select('ride date')
+  const cabs = await Cab.find({ 'members.user': me, cancelled: false, date: { $gte: daysAgo(7) } }).select('_id')
+  const ids = [...new Set([...seats.map((seat) => `ride.${seat.ride}.${seat.date}`), ...cabs.map((cab) => `cab.${cab._id}`)])]
+  const found = await Promise.all(ids.map(async (id) => ({ id, ...(await findGroup(id)) })))
+  // Two people on a ride already have their own chat. A cab's chat is where they plan, so it opens at two.
+  return found.filter((group) => group.members?.length >= (group.id.startsWith('cab.') ? 2 : 3))
+}
+
+chats.get('/group/:group', async (req, res) => {
+  const me = req.user._id
+  const { title, date, cab, members } = await myGroup(req)
+  const people = await User.find({ _id: { $in: members } }).select(PUBLIC)
+  const messages = await GroupMessage.find({ group: req.params.group }).select('-readBy').sort('-_id').limit(100)
+  const { modifiedCount } = await GroupMessage.updateMany({ group: req.params.group, readBy: { $ne: me } }, { $addToSet: { readBy: me } })
+  await Notification.updateMany({ user: me, url: `/chats/group/${req.params.group}`, read: false }, { read: true })
+  // Only when something changed: a refresh here reloads this chat, so an unconditional one never stops.
+  if (modifiedCount) notify(me)
+  res.json({ title, date, cab, members: people, messages: messages.reverse() })
+})
+
+chats.post('/group/:group', async (req, res) => {
+  const text = z.string().trim().min(1, 'Write a message').max(1000, 'Keep it under 1,000 characters').parse(req.body.text)
+  const { title, members } = await myGroup(req)
+  await GroupMessage.create({ group: req.params.group, from: req.user._id, text, readBy: [req.user._id] })
+  const others = members.filter((id) => !id.equals(req.user._id))
+  await tell(others, `New message in ${title}`, `/chats/group/${req.params.group}`)
+  res.status(201).json({ ok: true })
+})
 
 chats.get('/', async (req, res) => {
   const me = req.user._id
@@ -124,9 +187,14 @@ chats.get('/', async (req, res) => {
   const found = await User.find({ _id: { $in: pairs.map(otherId).filter((id) => !hidden.includes(id)) } }).select(PUBLIC)
   const byId = new Map(found.map((person) => [String(person._id), person]))
   const byPair = new Map(threads.map((t) => [t._id, t]))
-  res.json(pairs.filter((pair) => byId.has(otherId(pair))).map((pair) => ({
-    person: byId.get(otherId(pair)), last: byPair.get(pair)?.last.text, unread: byPair.get(pair)?.unread ?? 0,
+  const groups = await Promise.all((await myGroups(me)).map(async ({ id, title, date, members }) => ({
+    group: { id, title, date, members: await User.find({ _id: { $in: members.slice(0, 3) } }).select('name isDemo') },
+    last: (await GroupMessage.findOne({ group: id }).sort('-_id'))?.text,
+    unread: await GroupMessage.countDocuments({ group: id, readBy: { $ne: me } }),
   })))
+  res.json([...groups, ...pairs.filter((pair) => byId.has(otherId(pair))).map((pair) => ({
+    person: byId.get(otherId(pair)), last: byPair.get(pair)?.last.text, unread: byPair.get(pair)?.unread ?? 0,
+  }))])
 })
 
 chats.get('/:id', async (req, res) => {

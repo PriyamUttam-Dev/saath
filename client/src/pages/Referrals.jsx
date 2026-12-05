@@ -1,7 +1,7 @@
 import { Link } from 'react-router'
 import { useGet, useMe, useSend } from '../api.js'
 import { formatWork } from '../format.js'
-import { Action, Bones, Sample } from '../parts.jsx'
+import { Action, Bones, Name, Sample } from '../parts.jsx'
 import Face from '../Face.jsx'
 import s from '../app.module.css'
 
@@ -42,7 +42,7 @@ export default function Referrals() {
               <Face person={to} size={50} />
               <div>
                 <h3>{role} <Sample person={to} /></h3>
-                <p>{to.name}, {formatWork(to)}</p>
+                <p><Name person={to} />, {formatWork(to)}</p>
                 <p className={s.status} data-status={status}>{STATUS[status]}</p>
               </div>
             </li>
@@ -58,7 +58,7 @@ export default function Referrals() {
             <li key={_id}>
               <Face person={from} size={50} />
               <div className={s.span}>
-                <h3>{from.name} wants a referral for {role} <Sample person={from} /></h3>
+                <h3><Name person={from} /> wants a referral for {role} <Sample person={from} /></h3>
                 <p>{[formatWork(from), from.experience > 0 && `${from.experience} years of experience`, from.skills].filter(Boolean).join(', ')}</p>
                 {note && <p>{note}</p>}
                 <p className={s.status} data-status={status}>{STATUS[status]}</p>

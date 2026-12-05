@@ -1,6 +1,7 @@
 import { useDeferredValue, useState } from 'react'
-import { Link, useSearchParams } from 'react-router'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { useGet, useMe, useSend } from '../api.js'
+import { CallButton } from '../Call.jsx'
 import Face from '../Face.jsx'
 import { formatWork, splitList } from '../format.js'
 import { Action, Bones, Button, Icon, Road, Safety, Sample, Tags } from '../parts.jsx'
@@ -73,6 +74,22 @@ export default function People() {
   )
 }
 
+// Opened by tapping someone's name anywhere in Saath.
+export function PersonPage() {
+  const { id } = useParams()
+  const { data: me } = useMe()
+  const navigate = useNavigate()
+  const person = useGet(`/people/${id}`)
+  if (person.error) return <div className={s.narrow}><p className={s.error} role="alert">{person.error.message}</p><Link to="/people">Find people</Link></div>
+  if (!person.data) return <Bones />
+  return (
+    <div className={p.page}>
+      <button type="button" className={s.icon} aria-label="Back" onClick={() => navigate(-1)}><Icon name="back" /></button>
+      <Person me={me} person={person.data} onMet={(who) => navigate(`/chats/${who._id}`)} onAsked={() => {}} />
+    </div>
+  )
+}
+
 function Person({ me, person, onMet, onAsked, onSkip }) {
   const mine = splitList(`${me.skills ?? ''},${me.interests ?? ''}`).map((item) => item.toLowerCase())
   const shared = splitList(`${person.skills ?? ''},${person.interests ?? ''}`).filter((item) => mine.includes(item.toLowerCase()))
@@ -99,8 +116,9 @@ function Person({ me, person, onMet, onAsked, onSkip }) {
         {person.connection === 'received' && <p className={p.both}>{person.name} wants to connect with you</p>}
         {shared.length > 0 && <p className={p.both}>You have {shared.join(' and ')} in common</p>}
         <div className={p.choose}>
-          <button type="button" className={s.plain} onClick={onSkip}>Skip</button>
-          {person.connection === 'connected' && <Link className={s.button} to={`/chats/${person._id}`}>Chat</Link>}
+          {onSkip && <button type="button" className={s.plain} onClick={onSkip}>Skip</button>}
+          {(person.canChat ?? person.connection === 'connected') && <Link className={s.button} to={`/chats/${person._id}`}>Chat</Link>}
+          {person.canChat && <CallButton person={person} />}
           {person.connection === 'sent' && <p>Request sent</p>}
           {person.connection === 'none' && <Action to={connect} onDone={() => onAsked(person.name)}>Connect</Action>}
           {person.connection === 'received' && <Action to={connect} onDone={() => onMet(person)}>Accept request</Action>}

@@ -6,6 +6,7 @@ import { formatFare, formatTime, formatWalk, formatWork, today } from '../format
 import { Action, Bones, Button, Icon, Sample } from '../parts.jsx'
 import Face from '../Face.jsx'
 import PlaceField from '../PlaceField.jsx'
+import TimeField from '../TimeField.jsx'
 import { ShareCab } from './Cabs.jsx'
 import s from '../app.module.css'
 
@@ -129,11 +130,22 @@ function Find({ from, stops, to, date: wanted }) {
   )
 }
 
+// Free seats in one tap.
+export const Seats = ({ value = 1, min = 1, max = 6 }) => (
+  <fieldset className={s.choice}>
+    <legend>Free seats</legend>
+    {Array.from({ length: max - min + 1 }, (_, i) => min + i).map((n) => (
+      <label key={n}><input type="radio" name="seats" value={n} defaultChecked={n === value} required />{n}</label>
+    ))}
+  </fieldset>
+)
+
 function Offer({ from, stops, to, km }) {
   const { data: me } = useMe()
   const send = useSend()
   const navigate = useNavigate()
   const [repeats, setRepeats] = useState(false)
+  const [date, setDate] = useState(today())
   const [price, setPrice] = useState(0)
 
   const submit = (event) => {
@@ -141,7 +153,7 @@ function Offer({ from, stops, to, km }) {
     const form = new FormData(event.currentTarget)
     const ride = {
       from, stops, to, time: form.get('time'), seats: form.get('seats'), pricePerKm: price,
-      ...(repeats ? { days: form.getAll('days').map(Number) } : { date: form.get('date') }),
+      ...(repeats ? { days: form.getAll('days').map(Number) } : { date }),
     }
     send.mutate(['/rides', ride], { onSuccess: () => navigate('/trips') })
   }
@@ -158,11 +170,9 @@ function Offer({ from, stops, to, km }) {
           <legend>Days</legend>
           {DAYS.map((day, i) => <label key={day}><input type="checkbox" name="days" value={i} defaultChecked={i > 0 && i < 6} />{day}</label>)}
         </fieldset>
-      ) : <label>Date<input type="date" name="date" min={today()} defaultValue={today()} required /></label>}
-      <div className={s.pair}>
-        <label>Leaving at<input type="time" name="time" required /></label>
-        <label>Free seats<input type="number" name="seats" min={1} max={6} defaultValue={1} required /></label>
-      </div>
+      ) : <label>Date<input type="date" min={today()} value={date} onChange={(event) => setDate(event.target.value)} required /></label>}
+      <TimeField label="Leaving at" name="time" date={repeats ? undefined : date} />
+      <Seats />
       <label>Price: {price ? `₹${price} per km` : 'free'}{km && price > 0 ? `, up to ₹${Math.round(km * price)} a seat` : ''}
         <input type="range" min={0} max={3} step={0.5} value={price} onChange={(event) => setPrice(Number(event.target.value))} />
       </label>

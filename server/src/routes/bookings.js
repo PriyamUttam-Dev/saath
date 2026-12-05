@@ -62,7 +62,14 @@ bookings.get('/', async (req, res) => {
   const found = await Booking.find({ $or: [{ rider: me }, { driver: me }] })
     .select('-history').sort('-_id').limit(100)
     .populate('driver', 'name company role upiId isDemo').populate('rider', 'name company role upiId isDemo')
-  res.json(found.map((booking) => view(booking, me)))
+  // How many riders share each ride that day, so the page can offer a group chat.
+  const going = found.filter((booking) => GOING.includes(booking.status)).map(({ ride, date }) => ({ ride, date }))
+  const counts = going.length ? await Booking.aggregate([
+    { $match: { $or: going, status: { $in: GOING } } },
+    { $group: { _id: { ride: '$ride', date: '$date' }, riders: { $sum: 1 } } },
+  ]) : []
+  const riders = new Map(counts.map(({ _id, riders }) => [`${_id.ride}.${_id.date}`, riders]))
+  res.json(found.map((booking) => ({ ...view(booking, me), riders: riders.get(`${booking.ride}.${booking.date}`) ?? 0 })))
 })
 
 bookings.post('/', async (req, res) => {

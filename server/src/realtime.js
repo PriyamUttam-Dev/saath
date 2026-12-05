@@ -3,7 +3,8 @@ import { Server } from 'socket.io'
 import { z } from 'zod'
 import { readAccess } from './auth.js'
 import { timeNow, today } from './dates.js'
-import { Booking } from './models.js'
+import { Booking, mayTalk, User } from './models.js'
+import { tell } from './tell.js'
 
 let io
 
@@ -22,6 +23,7 @@ export function startRealtime(server) {
   io.on('connection', (socket) => {
     socket.join(socket.data.userId)
     socket.on('where', (data) => shareWhere(socket, data).catch((err) => console.error('Position failed', err.message)))
+    socket.on('call', (data) => relayCall(socket, data).catch((err) => console.error('Call failed', err.message)))
   })
 }
 
@@ -53,4 +55,45 @@ async function shareWhere(socket, data) {
   socket.data.sharedAt = now
   const to = await watchers(socket.data.userId)
   if (to.length) io.to(to).emit('position', { user: socket.data.userId, ...spot.data, at: now })
+}
+
+// Voice calls run browser to browser (WebRTC). The server only passes the setup messages between two people
+// who may talk, so it never hears the call.
+const id = z.string().regex(/^[a-f\d]{24}$/)
+const callMessage = z.discriminatedUnion('type', [
+  z.object({ type: z.enum(['offer', 'answer']), to: id, sdp: z.object({ type: z.enum(['offer', 'answer']), sdp: z.string().max(20000) }) }),
+  z.object({ type: z.literal('ice'), to: id, candidate: z.object({
+    candidate: z.string().max(2000), sdpMid: z.string().max(100).nullish(), sdpMLineIndex: z.number().int().nullish(), usernameFragment: z.string().max(200).nullish(),
+  }) }),
+  z.object({ type: z.literal('end'), to: id, reason: z.enum(['hangup', 'declined', 'busy', 'missed', 'failed']) }),
+])
+
+async function relayCall(socket, data) {
+  const message = callMessage.safeParse(data)
+  if (!message.success) return
+  const { type, to } = message.data
+  const me = socket.data.userId
+  socket.data.callable ??= new Set()
+  const back = (reason) => socket.emit('call', { type: 'end', from: { _id: to }, reason })
+
+  if (type === 'ice') {
+    // Candidates only go to someone this page already called or answered.
+    if (socket.data.callable.has(to)) io.to(to).emit('call', { ...message.data, from: { _id: me } })
+    return
+  }
+  const user = await User.findById(me).select('name blocked suspended')
+  if (!user || user.suspended || !(await mayTalk(user, to))) return type === 'end' ? undefined : back('not-allowed')
+  if (type === 'end') {
+    socket.data.callable.delete(to)
+    if (message.data.reason === 'missed') await tell([to], `Missed call from ${user.name}`, `/chats/${me}`)
+    return io.to(to).emit('call', { ...message.data, from: { _id: me } })
+  }
+  socket.data.callable.add(to)
+  if (type === 'offer' && !(await io.in(to).fetchSockets()).length) {
+    await tell([to], `Missed call from ${user.name}`, `/chats/${me}`)
+    return back('offline')
+  }
+  // Another of their pages answered, so the rest stop ringing.
+  if (type === 'answer') socket.to(me).emit('call', { type: 'end', from: { _id: to }, reason: 'answered-elsewhere' })
+  io.to(to).emit('call', { ...message.data, from: { _id: me, name: user.name } })
 }

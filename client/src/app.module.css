@@ -148,6 +148,8 @@
 .ways span { display: block; }
 .ways .open { display: grid; gap: 12px; padding: 2px 14px 14px; }
 .who { display: flex; align-items: center; gap: 12px; }
+.name { color: inherit; text-decoration: underline; text-decoration-color: var(--line); text-decoration-thickness: 2px; text-underline-offset: 4px; }
+.name:hover { text-decoration-color: var(--pink); }
 .who > div { flex: 1; min-width: 0; }
 
 /* Lists */
@@ -200,6 +202,22 @@ p.money { display: block; }
 .chats section > ul a { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 0 12px; padding: 10px 12px; border-radius: 18px; text-decoration: none; transition: background-color .15s; }
 .chats section > ul a:is(:hover, [aria-current]) { background: var(--tint); color: inherit; }
 .chats li svg { grid-row: span 2; }
+.faces { display: flex; grid-row: span 2; }
+.faces svg + svg { margin-left: -14px; }
+.faces svg { border: 2px solid #fff; border-radius: 50%; }
+.call { position: fixed; z-index: 30; right: 24px; bottom: 24px; display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 14px; width: min(400px, 100% - 32px); padding: 16px; border-radius: 24px; background: var(--ink); color: #fff; box-shadow: 0 12px 40px #10372e66; animation: rise .3s var(--ease); }
+.call p { color: #c4d6cf; font-variant-numeric: tabular-nums; }
+.call[data-phase='ended'] p { color: #fff; }
+.callFace { position: relative; display: grid; border-radius: 50%; }
+.callFace svg { border-radius: 50%; }
+.call:is([data-phase='calling'], [data-phase='ringing']) .callFace::after { content: ''; position: absolute; inset: -4px; border: 3px solid var(--route); border-radius: 50%; animation: ring 1.6s ease-out infinite; }
+.callActions { grid-column: 1 / -1; display: flex; gap: 10px; }
+.callActions > * { flex: 1; }
+.app .call .plain { background: #ffffff1f; color: #fff; }
+.app .call .plain:hover, .app .call .plain[aria-pressed='true'] { background: #ffffff33; color: #fff; }
+.app .call .hang { background: #e0e8e4; color: var(--ink); }
+.app .call .hang:hover { background: #fff; color: var(--ink); }
+.from { display: block; margin-bottom: 2px; font-size: 13px; font-weight: 700; }
 .chats li a span { grid-column: 2 / -1; color: var(--soft); font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .thread { display: flex; flex-direction: column; min-width: 0; height: calc(100vh - 130px); min-height: 400px; }
 .thread header { padding-bottom: 6px; border-bottom: 1px solid var(--line); }
@@ -231,6 +249,7 @@ p.money { display: block; }
   .header .bell { margin-left: auto; }
   .narrow { margin-top: 14px; }
   .chats { grid-template-columns: minmax(0, 1fr); margin-top: 14px; }
+  .call { right: 16px; bottom: calc(82px + env(safe-area-inset-bottom)); }
   .metrics { grid-template-columns: 1fr; }
   .pay img { display: none; }
   .chats[data-open=true] > section:first-child, .chats[data-open=false] > .empty { display: none; }
@@ -250,3 +269,45 @@ p.money { display: block; }
 @media (max-width: 860px) {
   .you { grid-template-columns: minmax(0, 1fr); margin-top: 14px; gap: 30px; }
 }
+
+/* Time picker: a big time with minus and plus, and common times as one tap */
+.clock { display: grid; gap: 10px; min-width: 0; }
+.clock > span { font-weight: 650; }
+.clock > div { display: flex; align-items: center; gap: 8px; }
+.clock output { flex: 1; min-width: 7ch; padding: 6px 0; border-bottom: 2px solid var(--line); font-size: 28px; font-stretch: 116%; font-weight: 750; font-variant-numeric: tabular-nums; text-align: center; }
+.app .clock .icon { font-size: 26px; line-height: 1; }
+.clock ul { display: flex; gap: 6px; margin: 0 -4px; padding: 2px 4px 6px; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: thin; }
+.clock li { flex: none; scroll-snap-align: start; }
+.app .clock li button { min-height: 40px; padding: 0 12px; border-radius: 12px; background: var(--tint); color: var(--ink); font-weight: 650; white-space: nowrap; }
+.app .clock li button:hover { background: #d9e7e0; }
+.app .clock li button[aria-pressed=true] { background: var(--ink); color: #fff; }
+@media (max-width: 640px) { .pair:has(.clock) { grid-template-columns: 1fr; gap: 20px; } }
+
+/* A ride you offer: who's coming, by day */
+.coming { display: grid; gap: 10px; margin-top: 4px; }
+.coming > li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 12px 14px; border-radius: 16px; background: var(--tint); }
+.coming > li > strong { min-width: 9ch; }
+.coming > li > span { display: inline-flex; align-items: center; gap: 6px; }
+.coming > li > small { margin-left: auto; color: var(--soft); }
+
+/* Planning a shared cab: four stops on the route line, filled in as the group gets ready */
+.plan { margin: 6px 0 4px; }
+.plan > li { position: relative; display: grid; gap: 8px; justify-items: start; padding: 0 0 24px 34px; }
+.plan > li > * { max-width: 100%; }
+.plan > li > :is(.form, .quote, .money, div) { justify-self: stretch; margin-top: 4px; }
+.plan h4 { margin: 0; font-size: 17px; font-stretch: 116%; font-weight: 750; }
+.plan p { color: var(--soft); }
+.plan > li::after { content: ''; position: absolute; top: 3px; left: 0; width: 16px; height: 16px; border: 4px solid var(--line); border-radius: 50%; background: #fff; transition: border-color .3s, background-color .3s; }
+.plan > li:not(:last-child)::before { content: ''; position: absolute; inset: 22px auto 2px 6px; width: 4px; background: var(--line); }
+.plan > li[data-done=true]::after { border-color: var(--pink); background: var(--pink); }
+.plan > li[data-done=true]:not(:last-child)::before { background: var(--pink); transform-origin: top; animation: grow .4s var(--ease); }
+.quotes { display: grid; gap: 6px; justify-self: stretch; }
+.quotes li { display: grid; grid-template-columns: 7ch auto 1fr; align-items: baseline; gap: 2px 12px; padding: 10px 14px; border-radius: 14px; background: var(--tint); }
+.quotes li[data-best=true] { background: var(--pink-tint); }
+.quotes b { justify-self: end; color: var(--pink-deep); }
+.quotes small { grid-column: 1 / -1; color: var(--soft); }
+.quote { display: grid; gap: 12px; justify-items: start; }
+.quote label { width: 100%; }
+.summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin-top: 12px; padding: 10px 14px; border-radius: 14px; background: var(--tint); color: var(--ink); font-size: 15px; text-decoration: none; }
+.summary strong { margin-left: auto; color: var(--pink); }
+.summary:hover strong { text-decoration: underline; }

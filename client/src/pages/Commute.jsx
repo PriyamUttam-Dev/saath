@@ -5,6 +5,7 @@ import { useGet, useMe, useSend } from '../api.js'
 import { addDays, formatDay, formatFare, formatTime, formatWalk, timeNow, today, weekday } from '../format.js'
 import { Action, Bones, Button, Icon, Road, Sample } from '../parts.jsx'
 import PlaceField from '../PlaceField.jsx'
+import TimeField, { EVENING, MORNING } from '../TimeField.jsx'
 import app from '../app.module.css'
 import s from './Commute.module.css'
 
@@ -45,8 +46,8 @@ function Setup({ me, work, onDone }) {
           </div>
         </div>
         <div className={app.pair}>
-          <label>Leave home at<input type="time" name="leave" defaultValue={saved?.leave ?? '09:00'} required /></label>
-          <label>Leave work at<input type="time" name="back" defaultValue={saved?.back ?? '18:30'} required /></label>
+          <TimeField label="Leave home at" name="leave" defaultValue={saved?.leave ?? '09:00'} suggest={MORNING} />
+          <TimeField label="Leave work at" name="back" defaultValue={saved?.back ?? '18:30'} suggest={EVENING} />
         </div>
         <fieldset className={app.choice}>
           <legend>Days</legend>
@@ -116,6 +117,8 @@ function Leg({ title, from, to, date, time, dark, trips }) {
     .sort((a, b) => Math.abs(minutes(a.time) - minutes(time)) - Math.abs(minutes(b.time) - minutes(time)))
   const best = near?.[0]
   const others = (rides.data?.length ?? 0) - (best ? 1 : 0)
+  // Shared cabs going your way, even if you get off before their end.
+  const cabs = useQuery({ queryKey: ['/cabs/search', search] }).data?.length
   const more = { from, to, date, mode: 'find' }
 
   return (
@@ -146,6 +149,7 @@ function Leg({ title, from, to, date, time, dark, trips }) {
         </>
       )}
       {others > 0 && !mine && <Link className={s.others} to="/rides" state={more}>See {others === 1 ? '1 other way' : `${others} other ways`}</Link>}
+      {cabs > 0 && !mine && <Link className={s.others} to="/rides" state={{ ...more, mode: 'cab' }}>{cabs === 1 ? '1 shared cab' : `${cabs} shared cabs`} going your way</Link>}
     </section>
   )
 }

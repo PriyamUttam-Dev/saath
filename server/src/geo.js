@@ -1,5 +1,5 @@
 const METRES_PER_DEGREE = 111320
-export const MAX_WALK = 1500 // metres between a stop and the driver's route
+export const MAX_WALK = 1000 // metres between a stop and the driver's route
 
 // A polygon close to a circle, because MongoDB can't search for lines near a point with a plain radius.
 export function circle({ lat, lng }, metres = MAX_WALK) {

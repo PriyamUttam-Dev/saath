@@ -17,6 +17,8 @@ Each stage is finished when the user has tried it and approved the commit.
 | 11 to 12 | Admin dashboard, metrics, reports, demo login | DAU is correct and a dispute can be settled | Ready to try. Public demo login not built. |
 | 13 | Phone layout, accessibility, speed, load test | The full run-through passes | |
 | 14 | Final docs and release | The link is ready to share | |
+| Added | Group chat for people going together, in-app voice calls, profiles from any name | Three people on one ride chat, and two phones call each other | Ready to try. Calls need two phones to test. |
+| Added | Edit offered rides and cabs, see who's coming, easier times, shared cabs planned together, matching on the route within 1 km | A cab fills, the group sets a pickup, compares prices and books | Ready to try |
 | Week 3 | Security: SOS alerts, trip tracking, work email badge, location check | An SOS works on your phone | Trip tracking ready to try. The rest isn't built. |
 
 **Don't invite strangers to ride together before the security stage is finished.**
@@ -67,6 +69,14 @@ Each stage is finished when the user has tried it and approved the commit.
 | From an hour before an accepted ride, the driver sees the rider | So the driver can find them at the pickup. The driver's place stays private until the trip starts. |
 | Test mode refuses to start on the live database | A `.env` missing one line once put sample people and test trips on the live site. Laptops now default to `saath-dev` in `dev.env`. |
 | Live location only during a started trip, passed on and never stored | The driver and rider can find each other, with no record of where anyone went. A website can only share while the page is open; the phone app can do it in the background. |
+| A group chat opens for a ride or cab with 3 or more people | Two people already have their own chat. The group closes a week after the day, so old trips don't fill the list. |
+| Voice calls run browser to browser (WebRTC), not by phone number | Numbers stay private and calls cost nothing. The server only passes the setup messages, between people who are connected or going somewhere together. Without a relay (TURN) server, some mobile networks may not connect. |
+| A call to someone who is offline becomes a missed-call alert | A website can't ring a closed page. The phone app could. |
+| Riders and cabs match within 1 km of the route, in order | Someone whose office is on your way can share, even if you go further. |
+| An offered ride's places can't be edited | Riders asked for a seat on that route. Time, days, seats and price can change; riders are told when the time moves. |
+| A shared cab's chat opens at two people | It's where the group agrees on the pickup and compares prices, so it's needed as soon as someone joins. |
+| People type in the fares they see, for now | Price estimates from Uber and Ola need their approval, and we found no public Rapido API. Once approved, estimates go in the same list. |
+| Our own time picker instead of the phone's | The phone's time wheel was slow to set. Common times are one tap, and minus or plus moves 15 minutes. |
 | Initials for real people, drawings only for samples | We don't ask for photos yet, and shouldn't guess what someone looks like |
 
 ## After launch

@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import QRCode from 'qrcode'
+import { Link } from 'react-router'
 import { useSend } from './api.js'
 import Face from './Face.jsx'
 import s from './app.module.css'
@@ -20,6 +21,7 @@ const ICONS = {
   locate: 'M12 19a7 7 0 1 0 0-14a7 7 0 0 0 0 14M12 2v3M12 19v3M2 12h3M19 12h3M12 14a2 2 0 1 0 0-4a2 2 0 0 0 0 4',
   plus: 'M12 5v14M5 12h14',
   close: 'M6 6l12 12M18 6L6 18',
+  phone: 'M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2',
 }
 export const Icon = ({ name }) => (
   <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -57,6 +59,9 @@ export function Action({ to, body, method, confirm, onDone, children, ...props }
 }
 
 export const Sample = ({ person }) => person?.isDemo && <span className={s.tag}>Sample</span>
+
+// A person's name that opens their profile. Deleted accounts have no id, so they stay plain text.
+export const Name = ({ person }) => person?._id ? <Link className={s.name} to={`/people/${person._id}`}>{person.name}</Link> : person?.name ?? 'Deleted account'
 
 export function Safety({ person }) {
   const send = useSend()

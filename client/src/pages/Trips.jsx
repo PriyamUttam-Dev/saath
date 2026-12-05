@@ -1,12 +1,14 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { Link } from 'react-router'
-import { useGet, useMe } from '../api.js'
+import { useGet, useMe, useSend } from '../api.js'
 import { formatDay, formatFare, formatTime, formatWork, timeNow, today } from '../format.js'
-import { Bones, Action, Pay, Sample } from '../parts.jsx'
+import { Bones, Action, Button, Name, Pay, Sample } from '../parts.jsx'
+import { CallButton } from '../Call.jsx'
 import Face from '../Face.jsx'
 import { socket } from '../live.js'
 import { MyCabs } from './Cabs.jsx'
-import { routeOf } from './Rides.jsx'
+import { routeOf, Seats } from './Rides.jsx'
+import TimeField from '../TimeField.jsx'
 import s from '../app.module.css'
 
 const RouteMap = lazy(() => import('../RouteMap.jsx'))
@@ -54,24 +56,91 @@ export default function Trips() {
       {rides.data?.length > 0 && (
         <section>
           <h2>Rides you offer</h2>
-          <ul className={s.list}>
-            {rides.data.map((ride) => (
-              <li key={ride._id}>
-                <strong className={s.time}>{formatTime(ride.time)}</strong>
-                <div>
-                  <h3>{ride.from.name} to {ride.to.name}</h3>
-                  <p>{ride.date ? formatDay(ride.date) : ride.days.length === 7 ? 'Every day' : `Every ${ride.days.map((day) => DAYS[day]).join(', ')}`}</p>
-                </div>
-                <b>{ride.pricePerKm ? `₹${ride.pricePerKm}/km` : 'Free'}</b>
-                <div className={s.actions}>
-                  <Action to={`/rides/${ride._id}`} method="DELETE" className={s.plain}>Stop offering</Action>
-                </div>
-              </li>
-            ))}
-          </ul>
+          <ul className={s.list}>{rides.data.map((ride) => <Offered key={ride._id} ride={ride} />)}</ul>
         </section>
       )}
     </div>
+  )
+}
+
+const SHORT_DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+const STATUS = { requested: 'asked', accepted: 'coming', riding: 'in the car' }
+
+// A ride you offer: who asked or is coming on each day, and a form to change it.
+function Offered({ ride }) {
+  const [editing, setEditing] = useState(false)
+  // Grouped by day by hand: Object.groupBy is missing on phones a few years old.
+  const days = ride.coming.reduce((all, seat) => ({ ...all, [seat.date]: [...(all[seat.date] ?? []), seat] }), {})
+  return (
+    <li>
+      <strong className={s.time}>{formatTime(ride.time)}</strong>
+      <div>
+        <h3>{ride.from.name} to {ride.to.name}</h3>
+        <p>{ride.date ? formatDay(ride.date) : ride.days.length === 7 ? 'Every day' : `Every ${ride.days.map((day) => DAYS[day]).join(', ')}`}, {ride.seats === 1 ? '1 seat' : `${ride.seats} seats`}</p>
+      </div>
+      <b>{ride.pricePerKm ? `₹${ride.pricePerKm}/km` : 'Free'}</b>
+      <div className={s.wide}>
+        {ride.coming.length === 0 ? <p className={s.hint}>Nobody has asked for a seat yet. People going your way see this ride when they search.</p> : (
+          <ul className={s.coming} aria-label="Who’s coming">
+            {Object.entries(days).map(([date, seats]) => (
+              <li key={date}>
+                <strong>{formatDay(date)}</strong>
+                {seats.map((seat, i) => (
+                  <span key={seat._id}>{i > 0 && ', '}<Face person={seat.rider ?? {}} size={28} /><Name person={seat.rider} /> <small>{STATUS[seat.status]}</small></span>
+                ))}
+                <small>{ride.seatsLeft[date] ?? ride.seats} of {ride.seats} free</small>
+              </li>
+            ))}
+          </ul>
+        )}
+        {editing ? <EditRide ride={ride} onDone={() => setEditing(false)} /> : (
+          <div className={s.actions}>
+            <button type="button" className={s.plain} onClick={() => setEditing(true)}>Edit</button>
+            <Action to={`/rides/${ride._id}`} method="DELETE" className={s.danger}
+              confirm={ride.coming.length ? 'People have asked for seats. Stop offering this ride? Their seats stay booked.' : undefined}>Stop offering</Action>
+          </div>
+        )}
+      </div>
+    </li>
+  )
+}
+
+function EditRide({ ride, onDone }) {
+  const send = useSend()
+  const [repeats, setRepeats] = useState(!ride.date)
+  const [date, setDate] = useState(ride.date ?? today())
+  const [price, setPrice] = useState(ride.pricePerKm)
+  const save = (event) => {
+    event.preventDefault()
+    const form = new FormData(event.currentTarget)
+    const change = { time: form.get('time'), seats: form.get('seats'), pricePerKm: price, ...(repeats ? { days: form.getAll('days').map(Number) } : { date }) }
+    send.mutate([`/rides/${ride._id}`, change, 'PATCH'], { onSuccess: onDone })
+  }
+  return (
+    <form className={s.form} onSubmit={save} aria-label="Change this ride">
+      <fieldset className={s.choice}>
+        <legend>How often</legend>
+        <label><input type="radio" checked={!repeats} onChange={() => setRepeats(false)} />Once</label>
+        <label><input type="radio" checked={repeats} onChange={() => setRepeats(true)} />Every week</label>
+      </fieldset>
+      {repeats ? (
+        <fieldset className={s.choice}>
+          <legend>Days</legend>
+          {SHORT_DAYS.map((day, i) => <label key={day}><input type="checkbox" name="days" value={i} defaultChecked={ride.date ? i > 0 && i < 6 : ride.days.includes(i)} />{day}</label>)}
+        </fieldset>
+      ) : <label>Date<input type="date" min={today()} value={date} onChange={(event) => setDate(event.target.value)} required /></label>}
+      <TimeField label="Leaving at" name="time" defaultValue={ride.time} date={repeats ? undefined : date} />
+      <Seats value={ride.seats} />
+      <label>Price: {price ? `₹${price} per km` : 'free'}
+        <input type="range" min={0} max={3} step={0.5} value={price} onChange={(event) => setPrice(Number(event.target.value))} />
+      </label>
+      <p className={s.hint}>The route stays the same, because riders asked for a seat on it. To change it, stop offering this ride and offer a new one. People already coming keep the price they were given, and they’re told if the time changes.</p>
+      {send.error && <p className={s.error} role="alert">{send.error.message}</p>}
+      <div className={s.actions}>
+        <Button busy={send.isPending}>Save changes</Button>
+        <button type="button" className={s.plain} onClick={onDone}>Keep it as it is</button>
+      </div>
+    </form>
   )
 }
 
@@ -86,7 +155,7 @@ function Trip({ trip, where }) {
     <li>
       <Face person={other} size={50} />
       <div>
-        <h3>{trip.isRider ? `Ride with ${other.name}` : `${other.name} is riding with you`} <Sample person={other} /></h3>
+        <h3>{trip.isRider ? <>Ride with <Name person={other} /></> : <><Name person={other} /> is riding with you</>} <Sample person={other} /></h3>
         <p>{formatDay(trip.date)} at {formatTime(trip.time)}, {trip.from.name} to {trip.to.name}</p>
         {trip.stops?.length > 0 && <p>Stops on the way: {trip.stops.map((stop) => stop.name).join('; ')}</p>}
         {other.role && <p>{formatWork(other)} <small>(not verified)</small></p>}
@@ -110,6 +179,8 @@ function Trip({ trip, where }) {
           )}
           {!trip.isRider && trip.status === 'riding' && step('complete', 'Finish trip')}
           {trip.active && other._id && <Link className={`${s.button} ${s.plain}`} to={`/chats/${other._id}`}>Chat</Link>}
+          {trip.active && <CallButton person={other} />}
+          {trip.riders >= 2 && ['accepted', 'riding'].includes(trip.status) && <Link className={`${s.button} ${s.plain}`} to={`/chats/group/ride.${trip.ride}.${trip.date}`}>Group chat</Link>}
           {going && <a className={`${s.button} ${s.sos}`} href="tel:112">Call 112 in an emergency</a>}
           {['requested', 'accepted'].includes(trip.status) && step('cancel', 'Cancel', { className: s.danger, confirm: 'Cancel this trip?' })}
         </div>

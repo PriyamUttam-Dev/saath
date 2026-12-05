@@ -1,3 +1,4 @@
+import { daysAgo } from './dates.js'
 import mongoose from 'mongoose'
 
 const { Schema, model } = mongoose
@@ -100,7 +101,9 @@ export const Booking = model('Booking', booking)
 // People sharing an auto or cab that one of them books in another app.
 const cab = new Schema({
   host: ref('User'),
-  members: [{ _id: false, user: ref('User'), from: place }], // includes the host
+  members: [{ _id: false, user: ref('User'), from: place, to: place }], // includes the host; to is empty when it's the cab's end
+  meet: place, // one pickup the group agrees on, instead of collecting everyone
+  quotes: [{ _id: false, by: ref('User'), app: String, fare: Number, at: Date }], // what each app showed someone
   seats: Number,
   to: place,
   route: { type: { type: String, default: 'LineString' }, coordinates: [[Number]] },
@@ -126,6 +129,11 @@ export const Connection = model('Connection', new Schema({
 const message = new Schema({ pair: String, from: ref('User'), to: ref('User'), text: String, read: { type: Boolean, default: false } }, timestamps)
 message.index({ pair: 1, _id: 1 })
 export const Message = model('Message', message)
+
+// Messages for everyone going together: one ride on one day, or one shared cab. Each reader is added to readBy.
+const groupMessage = new Schema({ group: String, from: ref('User'), text: String, readBy: [ref('User')] }, timestamps)
+groupMessage.index({ group: 1, _id: 1 })
+export const GroupMessage = model('GroupMessage', groupMessage)
 
 const notification = new Schema({
   user: ref('User'),
@@ -169,4 +177,13 @@ export const pairKey = (a, b) => [String(a), String(b)].sort().join('_')
 
 export async function hiddenFrom(user) {
   return [...user.blocked, ...(await User.distinct('_id', { blocked: user._id }))]
+}
+
+// People can chat and call once they're connected, or while they share a ride or cab. Never if either blocked the other.
+export async function mayTalk(user, otherId) {
+  if ((await hiddenFrom(user)).some((id) => id.equals(otherId))) return false
+  const ids = [user._id, otherId]
+  return Boolean((await Connection.exists({ pair: pairKey(...ids), accepted: true }))
+    ?? (await Booking.exists({ rider: { $in: ids }, driver: { $in: ids }, active: true }))
+    ?? (await Cab.exists({ 'members.user': { $all: ids }, cancelled: false, date: { $gte: daysAgo(7) } })))
 }
