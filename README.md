@@ -8,7 +8,7 @@ Share the ride to work, and meet people from other companies near your workplace
 
 - Four places: Home, Rides, Network and Profile, with chats and notifications as icons at the top
 - Sign up in three short steps: email, the basics, and what brings you here
-- Home shows your next commute, the best ride each way, and real counts of rides and people that match you
+- Home shows your commute, one trip from any place to any place, with the best ride for the next day you make it, and real counts of rides and people that match you
 - Search for a pickup and drop, with up to 3 stops in between, like Rapido. The map appears once your trip starts, and the driver and rider see each other move on it. From an hour before pickup, the driver can see where the rider is waiting. Every place field can use where you are now.
 - Offer a ride once or every week, free or up to ₹3 per km. Change the time, days, seats or price later, and see who's coming on each day.
 - Find rides that pass within 1 km of both your stops, even if the driver goes further, then ask for a seat
@@ -72,6 +72,16 @@ npm run ios
 ```
 
 The app loads https://saath-kc8n.onrender.com, so web changes reach it once they're deployed. To publish it, you need an Apple Developer account. The icon and splash screen come from `client/resources`.
+
+## Android app
+
+`client/android` is the same Capacitor app for Android. It needs the Android SDK (Android Studio, or just the command-line tools with platform-tools, `platforms;android-37.0` and `build-tools;37.0.0`) and a JDK. Put `sdk.dir=/path/to/sdk` in `client/android/local.properties` (git-ignored) or set `ANDROID_HOME`. Then:
+
+```bash
+npm run android:release
+```
+
+It also copies the APK to `downloads/saath.apk`, which the site offers at `/downloads/saath.apk` (the home page and Profile link to it). Commit that file to update the download. This writes a signed APK to share (`client/android/app/build/outputs/apk/release/`) and a bundle for the Play Store (`client/android/app/build/outputs/bundle/release/app-release.aab`). Release builds are signed with the upload key in `client/android/saath-upload.jks`, whose passwords are in `client/android/keystore.properties`. Both stay off git: back them up, because Play needs the same key for every update.
 
 ## Test
 

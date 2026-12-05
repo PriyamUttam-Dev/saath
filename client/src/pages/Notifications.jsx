@@ -43,7 +43,7 @@ function Alerts() {
 
   // shortcut: the app has no push yet (it needs Apple and Google push keys); add it before the store release.
   if (navigator.userAgent.includes('SaathApp')) {
-    return <p className={s.money}>Alerts while the app is closed are coming soon. Until then, new alerts show here and on the bell.</p>
+    return <p className={s.money}>New alerts pop up while Saath is open, and stay here and on the bell.</p>
   }
   if (!('PushManager' in window)) {
     return <p className={s.money}>This browser can’t send alerts while Saath is closed. On an iPhone, add Saath to your home screen and open it from there.</p>

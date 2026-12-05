@@ -122,6 +122,7 @@ export default function Profile() {
               <li><Link to="/people?tab=referrals">Referral requests<Icon name="next" /></Link></li>
               <li><Link to="/notifications">Notifications and alerts<Icon name="next" /></Link></li>
               {me.isAdmin && <li><Link to="/admin">Admin dashboard<Icon name="next" /></Link></li>}
+              {!navigator.userAgent.includes('SaathApp') && <li><a href="/downloads/saath.apk" download>Get the Android app<Icon name="download" /></a></li>}
               <li><Link to="/privacy">Privacy<Icon name="next" /></Link></li>
             </ul>
           </>

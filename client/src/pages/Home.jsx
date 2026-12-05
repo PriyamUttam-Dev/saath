@@ -7,8 +7,11 @@ import { Button, Icon, Road, Tags } from '../parts.jsx'
 import app from '../app.module.css'
 import s from './Home.module.css'
 
-const sample = (name) => ({ name, isDemo: true })
-const RIDERS = ['Kabir', 'Farah', 'Meher', 'Dev'].map(sample)
+// Drawn people for the pictures on this page.
+const drawn = (name) => ({ name, isDemo: true })
+const RIDERS = ['Kabir', 'Farah', 'Meher', 'Dev'].map(drawn)
+// The Android app opens this site, so it doesn't need to offer itself.
+const IN_APP = navigator.userAgent.includes('SaathApp')
 
 export default function Home() {
   const [mode, setMode] = useState(null)
@@ -26,11 +29,11 @@ export default function Home() {
           <p>Share the ride to work. Meet the people going your way.</p>
           <p className={s.fact}>A cab can cost ₹200. A seat for the same 12 km costs up to ₹36.</p>
           <button type="button" onClick={() => setMode('signup')}>Find people on my route</button>
+          {!IN_APP && <a className={s.applink} href="#apps">Get the app for Android or iPhone</a>}
         </main>
-        <figure className={s.route}>
+        <div className={s.route} aria-hidden="true">
           <Road people={RIDERS} />
-          <figcaption>Sample people</figcaption>
-        </figure>
+        </div>
       </div>
 
       <section className={s.how} aria-labelledby="how">
@@ -39,11 +42,11 @@ export default function Home() {
           <li>
             <div>
               <h3>Tell us your commute once</h3>
-              <p>Your home stop, your workplace and when you travel. Every working day we find the best seat with someone driving past.</p>
+              <p>Where you start, where you’re going and when you leave. Every working day we find the best seat with someone driving past.</p>
             </div>
             <div className={s.leg}>
-              <p><strong>To work</strong> <span className={app.tag}>Sample</span><b>9:00 am</b></p>
-              <Road people={[sample('Farah')]} />
+              <p><strong>Tomorrow</strong><b>9:00 am</b></p>
+              <Road people={[drawn('Farah')]} />
               <p>Farah drives past you. 4 min walk, ₹82.</p>
             </div>
           </li>
@@ -53,9 +56,9 @@ export default function Home() {
               <p>See one person at a time: what they do, their skills, what they like and where to find them. Connect, then chat.</p>
             </div>
             <div className={s.card}>
-              <Face person={sample('Meher')} size={64} />
+              <Face person={drawn('Meher')} size={64} />
               <div>
-                <p><strong>Meher</strong> <span className={app.tag}>Sample</span></p>
+                <p><strong>Meher</strong></p>
                 <p>Data analyst at a retail company</p>
                 <Tags items={['SQL', 'Python', 'Badminton']} shared={['Badminton']} />
               </div>
@@ -66,17 +69,37 @@ export default function Home() {
               <h3>Ask for a referral</h3>
               <p>Send your resume to someone at the company you want to join. Only people you ask can open it.</p>
             </div>
-            <ol className={`${app.steps} ${s.steps}`} style={{ '--done': 2 / 3 }} aria-label="Sample referral">
+            <ol className={`${app.steps} ${s.steps}`} style={{ '--done': 2 / 3 }} aria-label="A referral, step by step">
               <li data-done="true">Asked</li><li data-done="true">Accepted</li><li data-done="true" aria-current="step">Referred</li><li>Hired</li>
             </ol>
           </li>
         </ol>
+        {!IN_APP && <GetApp />}
         <footer>
           <button type="button" onClick={() => setMode('signup')}>Sign up with your email</button>
           <Link to="/privacy">Privacy</Link>
         </footer>
       </section>
     </div>
+  )
+}
+
+// Android gets the app file. iPhones add the site to the home screen until Saath is on the App Store.
+function GetApp() {
+  return (
+    <section className={s.apps} aria-labelledby="apps">
+      <h2 id="apps">Take Saath with you</h2>
+      <div>
+        <h3>Android</h3>
+        <p>Saath on your home screen, with your live location on trips and voice calls.</p>
+        <a className={s.download} href="/downloads/saath.apk" download><Icon name="download" />Download for Android</a>
+        <small>APK, 2.2 MB. Android 8 or newer. Your phone will ask you to allow the install.</small>
+      </div>
+      <div>
+        <h3>iPhone</h3>
+        <p>Open this page in Safari, tap Share, then Add to Home Screen. Saath opens like an app.</p>
+      </div>
+    </section>
   )
 }
 

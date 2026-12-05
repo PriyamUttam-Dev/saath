@@ -48,6 +48,8 @@ app.use('/api/resumes', resumes)
 app.use('/api/admin', requireAdmin, admin)
 app.get('/api/calls/ice', iceServers)
 
+// The Android app. It sits outside the site files, so the app never packs a copy of itself.
+app.use('/downloads', express.static(fileURLToPath(new URL('../../downloads', import.meta.url))))
 app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }))
 if (PRODUCTION) {
   // One server for the site and the API. Any other address opens the site, which shows the right page.
