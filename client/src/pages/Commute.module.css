@@ -1,7 +1,4 @@
 .page { width: min(1000px, 100% - 40px); margin: 30px auto 0; }
-.work { position: relative; display: grid; gap: 5px; }
-.work > span { font-weight: 650; }
-.work p { display: flex; align-items: center; justify-content: space-between; min-height: 52px; padding: 0 14px; border-radius: 14px; background: var(--tint); }
 
 /* Setting up your route, right on Home */
 .setup { max-width: 760px; margin-top: 22px; padding: 22px; border-radius: 24px; box-shadow: inset 0 0 0 2px var(--line); }
@@ -9,20 +6,18 @@
 .alert { display: flex; align-items: center; justify-content: space-between; min-height: 56px; margin-top: 18px; padding: 0 18px; border-radius: 18px; background: var(--warn); text-decoration: none; animation: rise .3s var(--ease); }
 .next { margin-top: 24px; }
 .next h2 { font-size: 22px; }
-.legs { display: grid; grid-template-columns: 1fr 1fr; align-items: start; gap: 16px; margin-top: 12px; }
-.leg { display: grid; gap: 12px; padding: 22px; border-radius: 24px; background: var(--tint); --ground: var(--tint); animation: rise .4s var(--ease) both; }
-.leg + .leg { animation-delay: .08s; }
-.leg[data-dark=true] { background: var(--ink); color: #fff; --ground: var(--ink); }
-.leg[data-dark=true] > div[aria-hidden] { color: var(--route); }
+/* Your commute, on the dark card */
+.leg { display: grid; gap: 12px; max-width: 620px; margin-top: 12px; padding: 22px; border-radius: 24px; background: var(--ink); color: #fff; --ground: var(--ink); animation: rise .4s var(--ease) both; }
+.leg > div[aria-hidden] { color: var(--route); }
 .leg h3 { display: flex; justify-content: space-between; font-size: 24px; }
 .leg h3 span { font-variant-numeric: tabular-nums; }
 .ends { display: flex; justify-content: space-between; gap: 12px; font-size: 15px; }
 .ends span:last-child { text-align: right; }
-.leg[data-dark=true] :is(.ends, .others) { color: #d3e1dc; }
+.leg :is(.ends, .others) { color: #d3e1dc; }
 .leg :is(button, a[class]) { min-height: 54px; }
-.leg[data-dark=true] .others:hover { color: #fff; }
+.leg .others:hover { color: #fff; }
 .others { justify-self: center; min-height: 44px; display: inline-flex; align-items: center; }
-.leg[data-dark=true] [role=status] i::before, .leg[data-dark=true] [role=status] i::after { background: #2c584c; }
+.leg [role=status] i::before, .leg [role=status] i::after { background: #2c584c; }
 
 .more { display: flex; gap: 12px; margin-top: 16px; }
 .more a { flex: 1; min-height: 54px; }
@@ -42,7 +37,6 @@
 @media (max-width: 860px) {
   .page { margin-top: 10px; }
   .setup { padding: 18px; }
-  .legs { grid-template-columns: minmax(0, 1fr); }
   .matches ul { grid-template-columns: 1fr 1fr; }
   .people { flex-wrap: wrap; }
   .people > div { flex-basis: 100%; }

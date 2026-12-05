@@ -228,10 +228,12 @@ test('profiles have up to 8 named links, intents, and a resume only shown when s
   assert.equal(await save({ intents: ['cheese'] }), 400)
   const links = [{ app: 'LeetCode', url: 'leetcode.com/u/test' }, { app: 'X', url: 'x.com/test' }]
   assert.equal(await save({ links, intents: ['refer', 'mentor'] }), 200)
-  assert.equal((await me('/me/commute', { home: A, leave: '09:00', back: '18:30', days: [] }, 'PUT')).status, 400)
+  assert.equal((await me('/me/commute', { from: A, to: spot, leave: '09:00', days: [] }, 'PUT')).status, 400)
+  assert.equal((await me('/me/commute', { from: A, leave: '09:00' }, 'PUT')).status, 400)
   // Weekdays when no days are given.
-  assert.equal((await me('/me/commute', { home: A, leave: '09:00', back: '18:30' }, 'PUT')).status, 200)
-  assert.deepEqual((await me('/me')).data.commute.days, [1, 2, 3, 4, 5])
+  assert.equal((await me('/me/commute', { from: A, to: spot, leave: '09:00' }, 'PUT')).status, 200)
+  const { commute } = (await me('/me')).data
+  assert.deepEqual([commute.from.name, commute.to.name, commute.days], ['A', 'Quiet office', [1, 2, 3, 4, 5]])
   const [seen] = (await other('/people?tab=work')).data
   assert.deepEqual([seen.links, seen.intents, seen.commute], [[{ app: 'LeetCode', url: 'https://leetcode.com/u/test' }, { app: 'X', url: 'https://x.com/test' }], ['refer', 'mentor'], undefined])
   // Open to referrals, so they show under Referrals for people anywhere.

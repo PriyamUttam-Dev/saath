@@ -25,7 +25,9 @@ export default function Commute() {
   const { data: me } = useMe()
   const [editing, setEditing] = useState(false)
   const work = { name: me.hub, lng: me.location.coordinates[0], lat: me.location.coordinates[1] }
-  const next = me.commute && nextCommute(me.commute)
+  // Older saves had a home stop and the workplace; now it's any trip, from one place to another.
+  const trip = me.commute && { ...me.commute, from: me.commute.from ?? me.commute.home, to: me.commute.to ?? work }
+  const next = trip && nextCommute(trip)
   const trips = useGet('/bookings')
   const asks = trips.data?.filter((trip) => !trip.isRider && trip.status === 'requested').length
   if (useLocation().state?.joined) return <Welcome me={me} />
@@ -33,20 +35,20 @@ export default function Commute() {
   return (
     <div className={s.page}>
       <h1>{greeting()}, {me.name.split(' ')[0]}</h1>
-      <p className={app.lead}>{me.commute ? `${me.commute.home.name} to ${me.hub}, and back.` : 'Where do you start from? We’ll find people going your way.'}</p>
+      <p className={app.lead}>{trip ? `${trip.from.name} to ${trip.to.name}.` : 'Where do you go most days? We’ll find people going your way.'}</p>
       {asks > 0 && (
         <Link to="/rides/trips" className={s.alert}>
           <span>{asks === 1 ? '1 person wants' : `${asks} people want`} a seat in your car</span><Icon name="next" />
         </Link>
       )}
       {!me.commute || editing
-        ? <Setup me={me} work={work} onDone={() => setEditing(false)} />
-        : <Next commute={me.commute} next={next} work={work} trips={trips.data} onEdit={() => setEditing(true)} />}
+        ? <Setup trip={trip} work={work} onDone={() => setEditing(false)} />
+        : <Next trip={trip} next={next} trips={trips.data} onEdit={() => setEditing(true)} />}
       <div className={s.more}>
         <Link className={app.button} to="/rides">Find a ride</Link>
-        <Link className={`${app.button} ${app.plain}`} to="/rides" state={{ mode: 'offer', from: me.commute?.home, to: work }}>Offer a seat</Link>
+        <Link className={`${app.button} ${app.plain}`} to="/rides" state={{ mode: 'offer', from: trip?.from, to: trip?.to ?? work }}>Offer a seat</Link>
       </div>
-      <Matches me={me} work={work} next={next} />
+      <Matches me={me} next={next} />
     </div>
   )
 }
@@ -74,67 +76,54 @@ function Welcome({ me }) {
   )
 }
 
-// The next day you commute, with the legs still to come. After the ride home has left, it's the next working day.
-function nextCommute({ home, leave, back, days }) {
+// The next day you make the trip. Once today's has left, it's the next working day.
+function nextCommute({ from, to, leave, days }) {
   const now = timeNow()
   const date = Array.from({ length: 8 }, (_, i) => addDays(today(), i))
-    .find((day) => days.includes(weekday(day)) && (day > today() || back > now)) ?? today()
+    .find((day) => days.includes(weekday(day)) && (day > today() || leave > now)) ?? addDays(today(), 1)
   const label = date === today() ? 'Today' : date === addDays(today(), 1) ? 'Tomorrow' : DAYS[weekday(date)]
-  return { date, label, legs: [{ title: 'To work', from: home, time: leave }, { title: 'Home', to: home, time: back }]
-    .filter((leg) => date > today() || leg.time > now) }
+  return { date, label, from, to, time: leave }
 }
 
-function Setup({ me, work, onDone }) {
+// One trip, from anywhere to anywhere: home to office, office to a client, or anything else you do most days.
+function Setup({ trip, work, onDone }) {
   const send = useSend()
-  const saved = me.commute
-  const [home, setHome] = useState(saved?.home ?? null)
+  const [from, setFrom] = useState(trip?.from ?? null)
+  const [to, setTo] = useState(trip?.to ?? work)
   const save = (event) => {
     event.preventDefault()
-    const form = new FormData(event.currentTarget)
-    send.mutate(['/me/commute', { home, leave: form.get('leave'), back: form.get('back'), days: saved?.days }, 'PUT'], { onSuccess: onDone })
+    send.mutate(['/me/commute', { from, to, leave: new FormData(event.currentTarget).get('leave'), days: trip?.days }, 'PUT'], { onSuccess: onDone })
   }
   return (
     <form className={`${app.form} ${s.setup}`} onSubmit={save}>
-      <div className={app.ends}>
-        <PlaceField label="Your home locality" place={home} onPick={setHome} />
-        <div className={s.work}>
-          <span>Your office</span>
-          <p>{work.name} <Link to="/profile">Change</Link></p>
-        </div>
-      </div>
-      <div className={app.pair}>
-        <TimeField label="Leave home at" name="leave" defaultValue={saved?.leave ?? '09:00'} suggest={MORNING} />
-        <TimeField label="Leave work at" name="back" defaultValue={saved?.back ?? '18:30'} suggest={EVENING} />
-      </div>
-      <p className={app.hint}>Only you can see your locality. We look for rides on weekdays.</p>
+      <ol className={app.ends}>
+        <li><PlaceField label="From" place={from} onPick={setFrom} /></li>
+        <li><PlaceField label="To" place={to} onPick={setTo} /></li>
+      </ol>
+      <TimeField label="Leave at" name="leave" defaultValue={trip?.leave ?? '09:00'} suggest={[...MORNING, ...EVENING]} />
+      <p className={app.hint}>Only you can see these places. We look for rides on weekdays.</p>
       {send.error && <p className={app.error} role="alert">{send.error.message}</p>}
       <div className={app.actions}>
-        <Button busy={send.isPending} disabled={!home}>{home ? 'Find my commute' : 'Choose your locality first'}</Button>
-        {saved && <button type="button" className={app.plain} onClick={onDone}>Cancel</button>}
+        <Button busy={send.isPending} disabled={!from || !to}>{from && to ? 'Find my commute' : 'Choose both places first'}</Button>
+        {trip && <button type="button" className={app.plain} onClick={onDone}>Cancel</button>}
       </div>
     </form>
   )
 }
 
-function Next({ commute, next, work, trips, onEdit }) {
+function Next({ next, trips, onEdit }) {
   return (
     <section className={s.next}>
       <div className={app.top}>
-        <h2>{next.label}</h2>
+        <h2>Your commute</h2>
         <button type="button" className={app.plain} onClick={onEdit}>Change</button>
       </div>
-      <div className={s.legs}>
-        {next.legs.map((leg, i) => (
-          <Leg key={`${next.date}${leg.title}`} title={leg.title} time={leg.time} date={next.date} dark={i === 0} trips={trips}
-            from={leg.from ?? work} to={leg.to ?? work} />
-        ))}
-      </div>
-      {next.legs.length === 0 && <p className={app.empty}>No more rides today. {commute.home.name} to {work.name} again tomorrow.</p>}
+      <Leg key={next.date} title={next.label} time={next.time} date={next.date} from={next.from} to={next.to} trips={trips} />
     </section>
   )
 }
 
-function Leg({ title, from, to, date, time, dark, trips }) {
+function Leg({ title, from, to, date, time, trips }) {
   const search = { from, to, date }
   const rides = useQuery({ queryKey: ['/rides/search', search] })
   const mine = trips?.find((trip) => trip.isRider && trip.active && trip.date === date && trip.from.name === from.name && trip.to.name === to.name)
@@ -147,7 +136,7 @@ function Leg({ title, from, to, date, time, dark, trips }) {
   const more = { from, to, date, mode: 'find' }
 
   return (
-    <section className={s.leg} data-dark={dark}>
+    <section className={s.leg}>
       <h3>{title}<span>{formatTime(time)}</span></h3>
       {rides.isPending && <Bones />}
       {rides.error && <p className={app.error} role="alert">{rides.error.message}</p>}
@@ -182,16 +171,15 @@ function Leg({ title, from, to, date, time, dark, trips }) {
 const usePeople = (tab) => useGet(`/people?${new URLSearchParams({ tab, q: '', role: '' })}`).data
 
 // Real counts from the same searches the Rides and Network pages run.
-function Matches({ me, work, next }) {
+function Matches({ me, next }) {
   const atWork = usePeople('work')
   const nearby = usePeople('nearby')
   const refer = usePeople('referrals')
-  const leg = next?.legs[0]
-  const search = leg && { from: leg.from ?? work, to: leg.to ?? work, date: next.date }
+  const search = next && { from: next.from, to: next.to, date: next.date }
   const rides = useQuery({ queryKey: ['/rides/search', search], enabled: Boolean(search) }).data
   const cabs = useQuery({ queryKey: ['/cabs/search', search], enabled: Boolean(search) }).data
   const tiles = [
-    search && [rides && cabs ? rides.length + cabs.length : '…', `Ways to ${leg.title === 'Home' ? 'get home' : 'work'}`, '/rides', { ...search, mode: 'find' }],
+    search && [rides && cabs ? rides.length + cabs.length : '…', `Ways to ${next.to.name.split(',')[0]}`, '/rides', { ...search, mode: 'find' }],
     [count(atWork), `At ${me.hub}`, '/people?tab=work'],
     [count(nearby), 'Working nearby', '/people?tab=nearby'],
     [count(refer), 'Open to referrals', '/people?tab=referrals'],

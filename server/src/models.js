@@ -24,7 +24,8 @@ const user = new Schema({
   links: [Schema.Types.Mixed],
   // What someone is here for, from INTENTS.
   intents: [String],
-  commute: new Schema({ home: place, leave: String, back: String, days: [Number] }, { _id: false }),
+  // One trip you make most days. Older saves had home, and back for a ride home; they're read as from, with to as the workplace.
+  commute: new Schema({ from: place, to: place, home: place, leave: String, back: String, days: [Number] }, { _id: false }),
   targetRoles: String,
   experience: Number,
   upiId: String,

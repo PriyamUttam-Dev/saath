@@ -17,9 +17,9 @@ const link = z.string().trim().max(200, 'That link is too long')
 const time = z.iso.time({ precision: -1, error: 'Choose a time' })
 
 const commute = z.object({
-  home: z.object(place.shape, 'Search for your home stop and choose it from the list'),
+  from: z.object(place.shape, 'Search for where you start and choose it from the list'),
+  to: z.object(place.shape, 'Search for where you’re going and choose it from the list'),
   leave: time,
-  back: time,
   // Weekdays unless someone says otherwise.
   days: z.array(z.int().min(0).max(6)).min(1, 'Choose at least one day').max(7).default([1, 2, 3, 4, 5]),
 })
