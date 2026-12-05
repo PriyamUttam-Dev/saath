@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { useGet, useMe } from '../api.js'
-import { formatDay, formatFare, formatTime, formatWork } from '../format.js'
+import { formatDay, formatFare, formatTime, formatWork, timeNow, today } from '../format.js'
 import { Bones, Action, Pay, Sample } from '../parts.jsx'
 import Face from '../Face.jsx'
 import { socket } from '../live.js'
@@ -13,11 +13,21 @@ const RouteMap = lazy(() => import('../RouteMap.jsx'))
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 // Phones report position many times a second. The server takes one every 3 seconds.
 const SEND_EVERY_MS = 4000
+const minutes = (time) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5))
+// The same rule as the server: from an hour before an accepted ride, the rider shows the driver where to pick them up.
+const pickupSoon = (trip) => trip.status === 'accepted' && trip.date === today() && minutes(timeNow()) >= minutes(trip.time) - 60
+const isLive = (trip) => trip.status === 'riding' || pickupSoon(trip)
 const STEPS = { requested: 'Asked', accepted: 'Confirmed', riding: 'On the way', completed: 'Done' }
 
 export default function Trips() {
   const trips = useGet('/bookings')
-  const where = useWhereabouts(trips.data?.some((trip) => trip.status === 'riding'))
+  // Checked again every minute, so sharing starts an hour before pickup without a reload.
+  const [, setMinute] = useState(0)
+  useEffect(() => {
+    const tick = setInterval(() => setMinute((n) => n + 1), 60e3)
+    return () => clearInterval(tick)
+  }, [])
+  const where = useWhereabouts(trips.data?.some(isLive))
   const rides = useGet('/rides/mine')
   const cabs = useGet('/cabs')
   const open = (trip) => trip.active || trip.payment === 'marked' || ['asked', 'sent', 'disputed'].includes(trip.refund)
@@ -88,7 +98,7 @@ function Trip({ trip, where }) {
             {Object.entries(STEPS).map(([key, label], i) => <li key={key} aria-current={i === at ? 'step' : undefined} data-done={i <= at}>{label}</li>)}
           </ol>
         )}
-        {trip.status === 'riding' && <TripMap trip={trip} other={other} where={where} />}
+        {isLive(trip) && <TripMap trip={trip} other={other} where={where} />}
         {trip.isRider && trip.status === 'accepted' && <p>Tell {other.name} this PIN when you get in: <strong className={s.plate}>{trip.pin}</strong></p>}
         <div className={s.actions}>
           {!trip.isRider && trip.status === 'requested' && [step('accept', 'Accept'), step('decline', 'Decline', { className: s.plain })]}
@@ -134,7 +144,7 @@ function useWhereabouts(riding) {
       if (Date.now() - sentAt >= SEND_EVERY_MS) send()
     }
     const onProblem = (err) => setProblem(err.code === err.PERMISSION_DENIED
-      ? 'Your browser is blocking your location. Allow it for this site so the other person can see you.'
+      ? 'Your browser is blocking your location, so it can’t be shown or shared. Allow it for this site.'
       : 'We can’t find your location right now. We’ll keep trying.')
     let watch
     const follow = () => {
@@ -172,23 +182,29 @@ function TripMap({ trip, other, where }) {
     const tick = setInterval(() => setNow(Date.now()), 5000)
     return () => clearInterval(tick)
   }, [])
-  const theirs = where.others[other._id]
+  // Before pickup only the driver sees the rider. Once the trip starts, both see each other.
+  const seesThem = trip.status === 'riding' || !trip.isRider
+  const theirs = seesThem && where.others[other._id]
   const people = [
     where.mine && { id: 'me', name: me.name, ...where.mine, mine: true },
     theirs && { id: other._id, name: other.name, ...theirs, old: now - theirs.at > 60e3 },
   ].filter(Boolean)
+  const hint = trip.status === 'riding' ? `${other.name} sees where you are until the trip ends. Keep this page open with the screen on.`
+    : trip.isRider ? `${other.name} sees where you are so they can pick you up. Keep this page open with the screen on.`
+    : `${other.name} can’t see where you are until you start the trip.`
   return (
     <>
       <Suspense fallback={<div className={s.map} />}>
         <RouteMap from={trip.from} stops={trip.stops} to={trip.to} route={route.data?.coordinates} people={people} />
       </Suspense>
-      <p className={s.live} role="status">
-        {theirs ? <><i data-old={now - theirs.at > 60e3} />{other.name}’s location updated {ago(Math.max(0, now - theirs.at))}</>
-          : other.isDemo ? `${other.name} is a sample person, so there’s no live location.`
-          : `Waiting for ${other.name}’s location. They need this page open on their phone.`}
-      </p>
-      {where.problem ? <p className={s.error} role="alert">{where.problem}</p>
-        : <p className={s.hint}>{other.name} sees where you are until the trip ends. Keep this page open with the screen on.</p>}
+      {seesThem && (
+        <p className={s.live} role="status">
+          {theirs ? <><i data-old={now - theirs.at > 60e3} />{other.name}’s location updated {ago(Math.max(0, now - theirs.at))}</>
+            : other.isDemo ? `${other.name} is a sample person, so there’s no live location.`
+            : `Waiting for ${other.name}’s location. They need this page open on their phone.`}
+        </p>
+      )}
+      {where.problem ? <p className={s.error} role="alert">{where.problem}</p> : <p className={s.hint}>{hint}</p>}
     </>
   )
 }

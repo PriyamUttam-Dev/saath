@@ -11,6 +11,7 @@ const { Booking, Cab, DailyActivity, Device, LoginCode, Ride, Session, Trip, Use
 const { push } = await import('../src/tell.js')
 const { daysAgo } = await import('../src/dates.js')
 const { startRealtime } = await import('../src/realtime.js')
+const { timeNow } = await import('../src/dates.js')
 
 const A = { name: 'A', lat: 28.5, lng: 77.0 }
 const B = { name: 'B', lat: 28.5, lng: 77.1 } // about 9.8 km east of A
@@ -321,7 +322,7 @@ test('login codes can’t be guessed, reused or requested too often', async () =
 })
 
 test('every private page needs a login', async () => {
-  for (const path of ['/me', '/places/search?q=delhi', '/rides/mine', '/bookings', '/people', '/chats', '/referrals', '/resumes/x', '/admin/metrics']) {
+  for (const path of ['/me', '/places/route?points=77,28.5;77.1,28.5', '/rides/mine', '/bookings', '/people', '/chats', '/referrals', '/resumes/x', '/admin/metrics']) {
     assert.equal((await fetch(base + path)).status, 401, path)
   }
 })
@@ -405,4 +406,43 @@ test('routes try again, then use the backup service, and say so when both fail',
   assert.deepEqual(asked, ['router.project-osrm.org', 'router.project-osrm.org', 'routing.openstreetmap.de'])
   backupWorks = false
   assert.equal((await person('/places/route?points=77.0,28.5;77.1,28.5')).status, 502)
+})
+
+test('before pickup only the driver sees the rider, and only from an hour before the ride', async () => {
+  const [driver, rider] = [await login(), await login()]
+  await book(rider, await addRide(driver))
+  const { _id } = (await rider('/bookings')).data[0]
+  assert.equal((await driver(`/bookings/${_id}/accept`, {})).status, 200)
+  const connect = async (who) => {
+    const socket = io(base.replace('/api', ''), { path: '/api/live', extraHeaders: { cookie: who.cookies() }, transports: ['websocket'] })
+    await new Promise((done, failed) => socket.once('connect', done).once('connect_error', failed))
+    sockets.push(socket)
+    return socket
+  }
+  const sockets = []
+  const heard = (socket) => new Promise((done) => {
+    const timer = setTimeout(() => done(null), 400)
+    socket.once('position', (spot) => { clearTimeout(timer); done(spot) })
+  })
+  const tell = async (from, to) => {
+    const [spot] = await Promise.all([heard(to), from.emit('where', { lat: 28.5, lng: 77.0 })])
+    return spot
+  }
+  const car = await connect(driver)
+
+  // Accepted for tomorrow: nothing is shared yet.
+  assert.equal(await tell(await connect(rider), car), null)
+
+  // Today, more than an hour away: still nothing.
+  const [h, m] = timeNow().split(':').map(Number)
+  const at = (mins) => { const t = (h * 60 + m + mins + 1440) % 1440; return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}` }
+  await Booking.updateOne({ _id }, { date: daysAgo(0), time: at(90) })
+  assert.equal(await tell(await connect(rider), car), null)
+
+  // Today, within the hour: the driver sees the rider, but the rider doesn't see the driver.
+  await Booking.updateOne({ _id }, { time: at(30) })
+  const seat = await connect(rider)
+  assert.equal((await tell(seat, car))?.user, rider.id)
+  assert.equal(await tell(await connect(driver), seat), null)
+  for (const socket of sockets) socket.disconnect()
 })
