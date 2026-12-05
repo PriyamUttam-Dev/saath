@@ -8,7 +8,7 @@ Share the ride to work, and meet people from other companies near your workplace
 
 - Email login with one-time codes, and profiles
 - Save your commute once, then see the best ride to work and home for each day
-- Search for a pickup and drop, with up to 3 stops in between, like Rapido. The map appears once your trip starts.
+- Search for a pickup and drop, with up to 3 stops in between, like Rapido. The map appears once your trip starts, and the driver and rider see each other move on it.
 - Offer a ride once or every week, free or up to ₹3 per km
 - Find rides that pass both your stops, then ask for a seat
 - Share an auto or cab with people going to the same place, book it on Uber or Rapido, and split the fare

@@ -26,6 +26,7 @@ p { text-wrap: pretty; }
 @keyframes pulse { 50% { opacity: .45; } }
 @keyframes run { from { transform: translateX(0); } to { transform: translateX(64px); } }
 @keyframes appear { from { opacity: 0; } }
+@keyframes ring { to { transform: scale(1.8); opacity: 0; } }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {

@@ -1,19 +1,23 @@
-import { lazy, Suspense, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { Link } from 'react-router'
-import { useGet } from '../api.js'
+import { useGet, useMe } from '../api.js'
 import { formatDay, formatFare, formatTime, formatWork } from '../format.js'
 import { Bones, Action, Pay, Sample } from '../parts.jsx'
 import Face from '../Face.jsx'
+import { socket } from '../live.js'
 import { MyCabs } from './Cabs.jsx'
 import { routeOf } from './Rides.jsx'
 import s from '../app.module.css'
 
 const RouteMap = lazy(() => import('../RouteMap.jsx'))
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+// Phones report position many times a second. The server takes one every 3 seconds.
+const SEND_EVERY_MS = 4000
 const STEPS = { requested: 'Asked', accepted: 'Confirmed', riding: 'On the way', completed: 'Done' }
 
 export default function Trips() {
   const trips = useGet('/bookings')
+  const where = useWhereabouts(trips.data?.some((trip) => trip.status === 'riding'))
   const rides = useGet('/rides/mine')
   const cabs = useGet('/cabs')
   const open = (trip) => trip.active || trip.payment === 'marked' || ['asked', 'sent', 'disputed'].includes(trip.refund)
@@ -34,7 +38,7 @@ export default function Trips() {
       {groups.map(([title, list]) => list?.length > 0 && (
         <section key={title}>
           <h2>{title}</h2>
-          <ul className={s.list}>{list.map((trip) => <Trip key={trip._id} trip={trip} />)}</ul>
+          <ul className={s.list}>{list.map((trip) => <Trip key={trip._id} trip={trip} where={where} />)}</ul>
         </section>
       ))}
       {rides.data?.length > 0 && (
@@ -61,7 +65,7 @@ export default function Trips() {
   )
 }
 
-function Trip({ trip }) {
+function Trip({ trip, where }) {
   const other = (trip.isRider ? trip.driver : trip.rider) ?? { name: 'Deleted account' }
   const [pin, setPin] = useState('')
   const step = (action, label, props) => <Action key={action} to={`/bookings/${trip._id}/${action}`} {...props}>{label}</Action>
@@ -84,7 +88,7 @@ function Trip({ trip }) {
             {Object.entries(STEPS).map(([key, label], i) => <li key={key} aria-current={i === at ? 'step' : undefined} data-done={i <= at}>{label}</li>)}
           </ol>
         )}
-        {trip.status === 'riding' && <TripMap trip={trip} />}
+        {trip.status === 'riding' && <TripMap trip={trip} other={other} where={where} />}
         {trip.isRider && trip.status === 'accepted' && <p>Tell {other.name} this PIN when you get in: <strong className={s.plate}>{trip.pin}</strong></p>}
         <div className={s.actions}>
           {!trip.isRider && trip.status === 'requested' && [step('accept', 'Accept'), step('decline', 'Decline', { className: s.plain })]}
@@ -106,13 +110,70 @@ function Trip({ trip }) {
 }
 
 // The shared part of the drive, from the rider's pickup to their drop.
-function TripMap({ trip }) {
+// While a trip is running, sends where you are and collects where the others on it are.
+// Positions only pass through the server. Nothing is kept once the page closes.
+function useWhereabouts(riding) {
+  const [mine, setMine] = useState(null)
+  const [others, setOthers] = useState({})
+  const [problem, setProblem] = useState('')
+  useEffect(() => {
+    if (!riding) return
+    let last, sentAt = 0
+    const send = () => {
+      sentAt = Date.now()
+      socket.emit('where', last)
+    }
+    const heard = (spot) => setOthers((all) => ({ ...all, [spot.user]: spot }))
+    socket.on('position', heard)
+    // A phone standing still reports nothing, so the last place is sent again now and then.
+    const again = setInterval(() => last && Date.now() - sentAt > 10000 && send(), 5000)
+    const watch = navigator.geolocation?.watchPosition(({ coords }) => {
+      last = { lat: coords.latitude, lng: coords.longitude }
+      setMine({ ...last, at: Date.now() })
+      setProblem('')
+      if (Date.now() - sentAt >= SEND_EVERY_MS) send()
+    }, (err) => setProblem(err.code === err.PERMISSION_DENIED
+      ? 'Your browser is blocking your location. Allow it for this site so the other person can see you.'
+      : 'We can’t find your location right now. We’ll keep trying.'), { enableHighAccuracy: true, maximumAge: 5000 })
+    if (watch === undefined) setProblem('This browser can’t share your location.')
+    return () => {
+      socket.off('position', heard)
+      clearInterval(again)
+      if (watch !== undefined) navigator.geolocation.clearWatch(watch)
+    }
+  }, [riding])
+  return { mine, others, problem }
+}
+
+const ago = (ms) => ms < 15e3 ? 'just now' : ms < 60e3 ? `${Math.round(ms / 1e3)} seconds ago` : `${Math.round(ms / 60e3)} min ago`
+
+function TripMap({ trip, other, where }) {
+  const { data: me } = useMe()
   const points = [trip.from, ...(trip.stops ?? []), trip.to]
   const route = useGet(routeOf(points), { staleTime: 'static' })
+  const [now, setNow] = useState(Date.now)
+  useEffect(() => {
+    const tick = setInterval(() => setNow(Date.now()), 5000)
+    return () => clearInterval(tick)
+  }, [])
+  const theirs = where.others[other._id]
+  const people = [
+    where.mine && { id: 'me', name: me.name, ...where.mine, mine: true },
+    theirs && { id: other._id, name: other.name, ...theirs, old: now - theirs.at > 60e3 },
+  ].filter(Boolean)
   return (
-    <Suspense fallback={<div className={s.map} />}>
-      <RouteMap from={trip.from} stops={trip.stops} to={trip.to} route={route.data?.coordinates} />
-    </Suspense>
+    <>
+      <Suspense fallback={<div className={s.map} />}>
+        <RouteMap from={trip.from} stops={trip.stops} to={trip.to} route={route.data?.coordinates} people={people} />
+      </Suspense>
+      <p className={s.live} role="status">
+        {theirs ? <><i data-old={now - theirs.at > 60e3} />{other.name}’s location updated {ago(Math.max(0, now - theirs.at))}</>
+          : other.isDemo ? `${other.name} is a sample person, so there’s no live location.`
+          : `Waiting for ${other.name}’s location. They need this page open on their phone.`}
+      </p>
+      {where.problem ? <p className={s.error} role="alert">{where.problem}</p>
+        : <p className={s.hint}>{other.name} sees where you are until the trip ends. Keep this page open with the screen on.</p>}
+    </>
   )
 }
 

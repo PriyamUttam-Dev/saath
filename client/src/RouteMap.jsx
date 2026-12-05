@@ -2,23 +2,38 @@ import { LngLatBounds, Map, Marker, NavigationControl, setWorkerUrl } from 'mapl
 import 'maplibre-gl/dist/maplibre-gl.css'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
 import { useEffect, useRef, useState } from 'react'
+import { initials } from './Face.jsx'
 import s from './app.module.css'
 
 setWorkerUrl(workerUrl)
 
 const line = (coordinates) => ({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates } })
 
-// Shown once a trip has started: the stops and the road between them.
-export default function RouteMap({ from, stops = [], to, route }) {
+function dotFor(person) {
+  const dot = document.createElement('div')
+  dot.className = s.dot
+  dot.dataset.mine = Boolean(person.mine)
+  dot.textContent = person.mine ? 'You' : initials(person.name)
+  dot.setAttribute('aria-label', person.mine ? 'You' : person.name)
+  return dot
+}
+
+// Shown once a trip has started: the stops, the road between them, and the people on it as they move.
+export default function RouteMap({ from, stops = [], to, route, people = [] }) {
   const box = useRef(null)
   const [map, setMap] = useState(null)
+  const dots = useRef({})
 
   useEffect(() => {
     const created = new Map({
       container: box.current, style: 'https://tiles.openfreemap.org/styles/positron', center: [77.12, 28.53], zoom: 9.5,
+      // The credit folds into an (i) button, so it doesn't cover the map on phones.
+      attributionControl: { compact: true },
     })
     created.addControl(new NavigationControl({ showCompass: false }))
     created.on('load', () => {
+      // MapLibre opens the folded credit at first. Start it closed; the (i) button still shows it.
+      box.current?.querySelector('.maplibregl-compact-show')?.classList.remove('maplibregl-compact-show')
       created.addSource('route', { type: 'geojson', data: line([]) })
       created.addLayer({
         id: 'route', type: 'line', source: 'route',
@@ -53,6 +68,37 @@ export default function RouteMap({ from, stops = [], to, route }) {
     draw(start)
     return () => cancelAnimationFrame(frame)
   }, [map, route])
+
+  // Each person glides to their new place, so it reads as moving rather than jumping.
+  useEffect(() => {
+    if (!map) return
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const frames = []
+    for (const person of people) {
+      const to = [person.lng, person.lat]
+      const dot = dots.current[person.id]
+      if (!dot) {
+        dots.current[person.id] = new Marker({ element: dotFor(person) }).setLngLat(to).addTo(map)
+        if (!map.getBounds().contains(to)) map.fitBounds(map.getBounds().extend(to), { padding: 50, maxZoom: 15, duration: still ? 0 : 600 })
+        continue
+      }
+      dot.getElement().dataset.old = Boolean(person.old)
+      const [x, y] = dot.getLngLat().toArray()
+      const start = performance.now()
+      const glide = (now) => {
+        const done = still ? 1 : Math.min(1, (now - start) / 1000)
+        dot.setLngLat([x + (to[0] - x) * done, y + (to[1] - y) * done])
+        if (done < 1) frames.push(requestAnimationFrame(glide))
+      }
+      glide(start)
+    }
+    for (const id of Object.keys(dots.current)) {
+      if (people.some((person) => String(person.id) === id)) continue
+      dots.current[id].remove()
+      delete dots.current[id]
+    }
+    return () => frames.forEach(cancelAnimationFrame)
+  }, [map, people])
 
   return <div ref={box} className={s.map} />
 }

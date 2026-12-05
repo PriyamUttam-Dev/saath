@@ -10,14 +10,14 @@ Each stage is finished when the user has tried it and approved the commit.
 | Added | Share an auto or cab, booked on Uber or Rapido | Two accounts share a cab and split the fare | Ready to try |
 | Added | Notifications, with alerts while Saath is closed | An alert arrives on your phone | Ready to try |
 | Added | New look, a saved commute and richer profiles | Every page uses it | Ready to try |
-| 6 | First version online | It opens on your phone | |
+| 6 | First version online | It opens on your phone | Live at https://saath-kc8n.onrender.com. Needs a real sign-up on your phone. |
 | 7 | UPI payments and refunds | ₹1 is sent and refunded | Built. Needs a real ₹1 test. |
 | 8 to 9 | Nearby and other workplaces, job role priority, connections, chat | Two accounts can message | Ready to try |
 | 10 | Referral profiles, resumes; job seeker and referrer dashboards | A request arrives with a resume | Ready to try |
 | 11 to 12 | Admin dashboard, metrics, reports, demo login | DAU is correct and a dispute can be settled | Ready to try. Public demo login not built. |
 | 13 | Phone layout, accessibility, speed, load test | The full run-through passes | |
 | 14 | Final docs and release | The link is ready to share | |
-| Week 3 | Security: SOS alerts, trip tracking, work email badge, location check | An SOS works on your phone | |
+| Week 3 | Security: SOS alerts, trip tracking, work email badge, location check | An SOS works on your phone | Trip tracking ready to try. The rest isn't built. |
 
 **Don't invite strangers to ride together before the security stage is finished.**
 
@@ -61,6 +61,7 @@ Each stage is finished when the user has tried it and approved the commit.
 | Search for places, no map while booking; the map shows once a trip starts | Typing a place is quicker than tapping a map, and the map matters most on the way. Search (Photon) and routes (OSRM) stay free. |
 | Up to 3 stops in between | A ride only matches if it passes every stop in order. Cabs skip this, because each person already adds their own pickup. |
 | The saved commute is stored on the server | It works on your phone and laptop. Only you can see your home stop. |
+| Live location only during a started trip, passed on and never stored | The driver and rider can find each other, with no record of where anyone went. A website can only share while the page is open; the phone app can do it in the background. |
 | Initials for real people, drawings only for samples | We don't ask for photos yet, and shouldn't guess what someone looks like |
 
 ## After launch

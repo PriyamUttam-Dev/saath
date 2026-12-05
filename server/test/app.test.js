@@ -3,12 +3,14 @@ import { after, before, test } from 'node:test'
 import { MongoMemoryServer } from 'mongodb-memory-server'
 import mongoose from 'mongoose'
 import nodemailer from 'nodemailer'
+import { io } from 'socket.io-client'
 
 Object.assign(process.env, { JWT_SECRET: 'test', TEST_LOGIN: '1', ADMIN_EMAILS: 'admin@example.com' })
 const { app } = await import('../src/app.js')
 const { Booking, Cab, DailyActivity, Device, LoginCode, Ride, Session, Trip, User } = await import('../src/models.js')
 const { push } = await import('../src/tell.js')
 const { daysAgo } = await import('../src/dates.js')
+const { startRealtime } = await import('../src/realtime.js')
 
 const A = { name: 'A', lat: 28.5, lng: 77.0 }
 const B = { name: 'B', lat: 28.5, lng: 77.1 } // about 9.8 km east of A
@@ -21,6 +23,7 @@ before(async () => {
   await mongoose.connect(db.getUri())
   await Promise.all(Object.values(mongoose.models).map((m) => m.init()))
   server = app.listen(0)
+  startRealtime(server)
   base = `http://localhost:${server.address().port}/api`
 })
 after(async () => {
@@ -53,6 +56,7 @@ async function login(email = `p${nextPhone++}@test.com`, profile = {}) {
     assert.equal((await call('/me', details, 'PUT')).status, 200)
   }
   call.id = (await call('/me')).data._id
+  call.cookies = () => cookies
   return call
 }
 
@@ -334,4 +338,48 @@ test('real people get their code by email, never on the page', async (t) => {
   assert.equal(emails[0].to, email)
   const [code] = emails[0].text.match(/\d{6}/)
   assert.equal((await post('/login', { email, code, signup: true })).status, 200)
+})
+
+test('only the people on a running trip see each other move', async () => {
+  const [driver, rider, stranger] = [await login(), await login(), await login()]
+  await book(rider, await addRide(driver))
+  const { _id, pin } = (await rider('/bookings')).data[0]
+  const go = (action, body = {}) => driver(`/bookings/${_id}/${action}`, body)
+  const connect = async (who) => {
+    const socket = io(base.replace('/api', ''), { path: '/api/live', extraHeaders: { cookie: who.cookies() }, transports: ['websocket'] })
+    await new Promise((done, failed) => socket.once('connect', done).once('connect_error', failed))
+    return socket
+  }
+  // Resolves with the next position this socket hears, or null if none comes soon.
+  const heard = (socket) => new Promise((done) => {
+    const timer = setTimeout(() => done(null), 400)
+    socket.once('position', (spot) => { clearTimeout(timer); done(spot) })
+  })
+  const [car, seat, outsider] = await Promise.all([connect(driver), connect(rider), connect(stranger)])
+
+  // Not moving together yet: accepted, but the trip hasn't started.
+  await go('accept')
+  car.emit('where', { lat: 28.5, lng: 77.0 })
+  assert.equal(await heard(seat), null)
+
+  await go('start', { pin })
+  const late = await connect(driver) // a new page, so the earlier position doesn't slow it down
+  const [riderSaw, strangerSaw] = await Promise.all([heard(seat), heard(outsider), late.emit('where', { lat: 28.51, lng: 77.02 })])
+  assert.deepEqual({ ...riderSaw, at: 0 }, { user: driver.id, lat: 28.51, lng: 77.02, at: 0 })
+  assert.equal(strangerSaw, null)
+
+  // Too soon after the last one, or not a real place: dropped.
+  late.emit('where', { lat: 28.52, lng: 77.03 })
+  assert.equal(await heard(seat), null)
+  seat.emit('where', { lat: 'here', lng: 77 })
+  assert.equal(await heard(late), null)
+
+  const [driverSaw] = await Promise.all([heard(late), seat.emit('where', { lat: 28.5, lng: 77.01 })])
+  assert.equal(driverSaw.user, rider.id)
+
+  await go('complete')
+  const after = await connect(driver)
+  after.emit('where', { lat: 28.6, lng: 77.1 })
+  assert.equal(await heard(seat), null)
+  for (const socket of [car, seat, outsider, late, after]) socket.disconnect()
 })

@@ -1,9 +1,9 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect } from 'react'
 import { Link, Navigate, NavLink, Route, Routes, useLocation } from 'react-router'
-import { io } from 'socket.io-client'
 import { api, useGet, useMe } from './api.js'
 import Face from './Face.jsx'
+import { socket } from './live.js'
 import { Icon } from './parts.jsx'
 import Admin from './pages/Admin.jsx'
 import Chats from './pages/Chats.jsx'
@@ -89,17 +89,17 @@ function LoggedIn({ me }) {
 function useLiveUpdates() {
   const client = useQueryClient()
   useEffect(() => {
-    const socket = io({ path: '/api/live' })
     let retry
-    socket.on('change', () => client.invalidateQueries())
-    socket.on('connect_error', () => {
+    const change = () => client.invalidateQueries()
+    const refused = () => {
       if (socket.active) return
       // The server refused an expired login. Any request renews it.
       retry = setTimeout(() => api('/me').then(() => socket.connect(), () => {}), 3000)
-    })
+    }
+    socket.on('change', change).on('connect_error', refused).connect()
     return () => {
       clearTimeout(retry)
-      socket.disconnect()
+      socket.off('change', change).off('connect_error', refused).disconnect()
     }
   }, [client])
 }

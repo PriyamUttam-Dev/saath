@@ -16,6 +16,8 @@ const SAMPLES = {
   Dev: ['curly', '#f3dfae', '#8a5233', '#17110f', '#2d6e8e'], Sana: ['long', '#cfe0f0', '#b97850', '#2b1b1a', '#c8145c'],
   Vikram: ['short', '#dcd3ee', '#9a5f3c', '#1d1715', '#10372e'], Pooja: ['bun', '#f7d3c4', '#8a5233', '#17110f', '#2d6e8e'],
 }
+export const initials = (name = '') => name.split(' ').filter(Boolean).slice(0, 2).map((word) => [...word][0]).join('').toUpperCase()
+
 const GROUNDS = ['#f6cfde', '#bcdccd', '#cfe0f0', '#f3dfae', '#dcd3ee']
 
 // Sample people get a drawing. Real people get their initials, so we never guess what someone looks like.
@@ -28,7 +30,7 @@ export default function Face({ person, size = 50, className = s.face }) {
       <svg {...props}>
         <path d="M-200-200h600v600h-600z" fill={GROUNDS[(name.charCodeAt(0) || 0) % GROUNDS.length]} />
         <text x="100" y="106" textAnchor="middle" dominantBaseline="middle" fontSize="62" fontWeight="750" fill="#10372e">
-          {name.split(' ').filter(Boolean).slice(0, 2).map((word) => [...word][0]).join('').toUpperCase()}
+          {initials(name)}
         </text>
       </svg>
     )
