@@ -17,6 +17,10 @@ const user = new Schema({
   role: String,
   about: String,
   skills: String,
+  interests: String,
+  askMe: String,
+  links: [String],
+  commute: new Schema({ home: place, leave: String, back: String, days: [Number] }, { _id: false }),
   targetRoles: String,
   experience: Number,
   upiId: String,
@@ -39,8 +43,8 @@ export const LoginCode = model('LoginCode', new Schema({
   expiresAt: { type: Date, expires: 0 },
 }))
 
-// What other people may see. Never add email, phone, location or upiId here.
-export const PUBLIC = 'name workStatus hub company role about isDemo'
+// What other people may see. Never add email, phone, location, commute or upiId here.
+export const PUBLIC = 'name workStatus hub company role about skills interests askMe links isDemo'
 
 const session = new Schema({
   user: ref('User'),
@@ -120,6 +124,24 @@ export const Connection = model('Connection', new Schema({
 const message = new Schema({ pair: String, from: ref('User'), to: ref('User'), text: String, read: { type: Boolean, default: false } }, timestamps)
 message.index({ pair: 1, _id: 1 })
 export const Message = model('Message', message)
+
+const notification = new Schema({
+  user: ref('User'),
+  text: String,
+  url: String,
+  read: { type: Boolean, default: false },
+  at: { type: Date, expires: '30d' },
+})
+notification.index({ user: 1, at: -1 })
+export const Notification = model('Notification', notification)
+
+// A browser where someone turned alerts on.
+export const Device = model('Device', new Schema({
+  user: ref('User'),
+  endpoint: { type: String, unique: true },
+  keys: { p256dh: String, auth: String },
+}))
+export const PushKeys = model('PushKeys', new Schema({ _id: String, publicKey: String, privateKey: String }))
 
 export const Referral = model('Referral', new Schema({
   from: ref('User'),

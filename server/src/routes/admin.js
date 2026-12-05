@@ -4,7 +4,7 @@ import { ADMIN_EMAILS } from '../auth.js'
 import { dayOf, daysAgo, today } from '../dates.js'
 import { fail } from '../http.js'
 import { Booking, DailyActivity, Referral, Report, Ride, Session, User } from '../models.js'
-import { notify } from '../realtime.js'
+import { tell } from '../tell.js'
 
 // Everyone except sample and admin accounts.
 const REAL = { isDemo: false, email: { $nin: ADMIN_EMAILS } }
@@ -56,7 +56,7 @@ admin.post('/disputes/:id/settle', async (req, res) => {
     { refund: 'settled', $push: { history: { action: 'settle', by: req.user._id, at: new Date() } } },
   )
   if (!booking) fail(409, 'This dispute is already settled')
-  notify(booking.rider, booking.driver)
+  await tell([booking.rider, booking.driver], 'An admin settled your refund', '/trips')
   res.json({ ok: true })
 })
 

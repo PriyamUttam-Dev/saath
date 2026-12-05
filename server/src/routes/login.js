@@ -1,5 +1,5 @@
 import { Router } from 'express'
-import rateLimit from 'express-rate-limit'
+import rateLimit, { ipKeyGenerator } from 'express-rate-limit'
 import { z } from 'zod'
 import { endSession, startSession, TEST_MODE } from '../auth.js'
 import { checkCode, sendCode, useUpCode, WAIT_SECONDS } from '../codes.js'
@@ -12,7 +12,11 @@ const email = z.string().trim().toLowerCase().max(254).pipe(z.email('Enter a val
   return ['gmail.com', 'googlemail.com'].includes(domain) ? `${name.split('+')[0].replaceAll('.', '')}@gmail.com` : address
 })
 const details = z.object({ email, code: z.string(), signup: z.boolean().default(false) })
-const limit = rateLimit({ windowMs: 15 * 60e3, limit: TEST_MODE ? 1000 : 20, message: { error: 'Too many tries. Wait 15 minutes.' } })
+const limit = rateLimit({
+  windowMs: 15 * 60e3, limit: TEST_MODE ? 1000 : 20, message: { error: 'Too many tries. Wait 15 minutes.' },
+  // On Render, Cloudflare sets this header to the visitor's real address.
+  keyGenerator: (req) => ipKeyGenerator((process.env.RENDER && req.get('cf-connecting-ip')) || req.ip),
+})
 
 export const login = Router()
 

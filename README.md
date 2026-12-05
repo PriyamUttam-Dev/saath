@@ -7,13 +7,14 @@ Share the ride to work, and meet people from other companies near your workplace
 ## Features
 
 - Email login with one-time codes, and profiles
-- Home page that shows each feature as a stop on a road, and how far you've come
+- Save your commute once, then see the best ride to work and home for each day
 - Pick stops by search or on a map
 - Offer a ride once or every week, free or up to ₹3 per km
 - Find rides that pass both your stops, then ask for a seat
 - Share an auto or cab with people going to the same place, book it on Uber or Rapido, and split the fare
 - Pay the driver by UPI, with refunds and disputes
-- Connect and chat with people near your office, with the job role you choose shown first
+- Meet people nearby or at your workplace, one profile at a time, with skills, interests and links. Connect, then chat.
+- Notifications, with alerts on your device while Saath is closed
 - Ask for referrals and share a resume privately
 - Admin dashboard with active users, payments, disputes and reports
 
@@ -46,6 +47,10 @@ Copy `.env.example` to `.env`, add a Gmail address and its [app password](https:
 ## Use MongoDB Atlas
 
 By default the app uses a local database. To use [Atlas](https://www.mongodb.com/cloud/atlas/register) instead, allow your IP address there and add its connection string to `.env` as `MONGODB_URI`. When the app starts, it prints the database it's using.
+
+## Put it online
+
+`render.yaml` sets up [Render](https://render.com). Create a Blueprint from this repo, fill in the values it asks for, and allow Render's IP addresses in Atlas. Render's free plan blocks normal email sending, so login codes go through [Brevo](https://www.brevo.com).
 
 ## Test
 

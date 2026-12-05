@@ -29,7 +29,7 @@ export default function Admin() {
     <div className={s.narrow}>
       <h1>Admin</h1>
       {error && <p className={s.error} role="alert">{error.message}</p>}
-      <p>Sample and admin accounts aren’t counted as active or new people.</p>
+      <p className={s.lead}>Sample and admin accounts aren’t counted as active or new people.</p>
       <div className={s.metrics}>
         {groups && Object.entries(groups).map(([title, rows]) => (
           <table key={title}>

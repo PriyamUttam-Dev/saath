@@ -12,28 +12,28 @@ const PLACES = {
 }
 
 const PEOPLE = [
-  ['Ananya', 'Cyber City, Gurugram', 'Product designer', 'a fintech company'],
-  ['Kabir', 'Cyber City, Gurugram', 'Backend engineer', 'a travel company'],
-  ['Meher', 'Cyber City, Gurugram', 'Data analyst', 'a retail company'],
-  ['Rohit', 'Sector 62, Noida', 'Recruiter', 'a logistics company'],
-  ['Farah', 'Connaught Place, Delhi', 'QA engineer', 'a healthcare company'],
-  ['Ishaan', 'Aerocity, Delhi', 'Operations manager', 'an airline'],
-  ['Tara', 'Nehru Place, Delhi', 'Support engineer', 'a hardware company'],
-  ['Zoya', 'Okhla, Delhi', 'Video editor', 'a media company'],
-  ['Arjun', 'Golf Course Road, Gurugram', 'Consultant', 'an advisory firm'],
-  ['Nisha', 'Sohna Road, Gurugram', 'HR manager', 'a hotel company'],
-  ['Dev', 'Udyog Vihar, Gurugram', 'Frontend engineer', 'an education company'],
-  ['Sana', 'Noida Expressway, Noida', 'Cloud engineer', 'a software company'],
-  ['Vikram', 'Sector 16, Noida', 'Reporter', 'a news company'],
-  ['Pooja', 'Sector 63, Noida', 'Accountant', 'an electronics company'],
+  ['Ananya', 'Cyber City, Gurugram', 'Product designer', 'a fintech company', 'Figma, Research, Prototyping', 'Badminton, Podcasts, Coffee', 'turning research into a first design'],
+  ['Kabir', 'Cyber City, Gurugram', 'Backend engineer', 'a travel company', 'Node.js, SQL, System design', 'Cricket, Trekking, Podcasts', 'preparing for backend interviews'],
+  ['Meher', 'Cyber City, Gurugram', 'Data analyst', 'a retail company', 'SQL, Python, Excel', 'Books, Food, Badminton', 'moving into data from another field'],
+  ['Rohit', 'Sector 62, Noida', 'Recruiter', 'a logistics company', 'Hiring, Sourcing', 'Cricket, Food', 'what makes a resume easy to read'],
+  ['Farah', 'Connaught Place, Delhi', 'QA engineer', 'a healthcare company', 'Testing, SQL, Automation', 'Badminton, Podcasts', 'moving from manual testing to automation'],
+  ['Ishaan', 'Aerocity, Delhi', 'Operations manager', 'an airline', 'Planning, Excel', 'Football, Travel', 'working shifts at an airport'],
+  ['Tara', 'Nehru Place, Delhi', 'Support engineer', 'a hardware company', 'Linux, Networking', 'Music, Gaming', 'getting a first job in support'],
+  ['Zoya', 'Okhla, Delhi', 'Video editor', 'a media company', 'Premiere Pro, Storytelling', 'Films, Photography', 'building a showreel'],
+  ['Arjun', 'Golf Course Road, Gurugram', 'Consultant', 'an advisory firm', 'Strategy, Slides', 'Running, Books', 'case interviews'],
+  ['Nisha', 'Sohna Road, Gurugram', 'HR manager', 'a hotel company', 'Hiring, Training', 'Yoga, Food', 'negotiating an offer'],
+  ['Dev', 'Udyog Vihar, Gurugram', 'Frontend engineer', 'an education company', 'React, CSS, Testing', 'Gaming, Music, Badminton', 'building a portfolio that gets read'],
+  ['Sana', 'Noida Expressway, Noida', 'Cloud engineer', 'a software company', 'AWS, Docker, Linux', 'Trekking, Coffee', 'cloud certificates that help'],
+  ['Vikram', 'Sector 16, Noida', 'Reporter', 'a news company', 'Writing, Interviewing', 'Books, Films', 'pitching a story'],
+  ['Pooja', 'Sector 63, Noida', 'Accountant', 'an electronics company', 'Tally, Excel, Tax', 'Cooking, Music', 'accounting exams while working'],
 ]
 
 // Log in with a first name, such as ananya@example.com.
 export async function addSamplePeople() {
-  for (const [name, hub, role, company] of PEOPLE) {
+  for (const [name, hub, role, company, skills, interests, askMe] of PEOPLE) {
     await User.updateOne({ email: `${name.toLowerCase()}@example.com` }, {
       $setOnInsert: {
-        name, hub, role, company, location: { type: 'Point', coordinates: PLACES[hub] }, workStatus: 'working', isDemo: true,
+        name, hub, role, company, skills, interests, askMe, location: { type: 'Point', coordinates: PLACES[hub] }, workStatus: 'working', isDemo: true,
         upiId: 'sample@example', about: 'Sample profile for trying out Saath.',
       },
     }, { upsert: true })
@@ -52,7 +52,8 @@ async function sampleTrip({ from, to, date }, hidden) {
 // Gives a search with no results a sample ride or cab.
 export async function addSampleRide(search, hidden) {
   const trip = await sampleTrip(search, hidden)
-  if (trip) await Ride.create({ ...trip, driver: trip.person, from: search.from, seats: 3, pricePerKm: 2 })
+  const times = search.date > today() ? ['09:00', '18:30'] : [trip?.time]
+  if (trip) await Ride.create(times.map((time) => ({ ...trip, time, driver: trip.person, from: search.from, seats: 3, pricePerKm: 2 })))
 }
 
 export async function addSampleCab(search, hidden) {

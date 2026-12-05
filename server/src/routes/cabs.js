@@ -5,8 +5,8 @@ import { daysAgo } from '../dates.js'
 import { circle, distance, locate, matchRide, MAX_WALK } from '../geo.js'
 import { fail } from '../http.js'
 import { Cab, hiddenFrom, PUBLIC, User } from '../models.js'
-import { notify } from '../realtime.js'
 import { addSampleCab } from '../samples.js'
+import { tell } from '../tell.js'
 import { getRoute, place } from './places.js'
 import { futureDay, runsOn } from './rides.js'
 
@@ -16,7 +16,9 @@ const newCab = search.extend({
   seats: z.coerce.number().int().min(2, 'Share with at least 1 person').max(6, 'A cab fits up to 6 people'),
 })
 const OPEN = { booked: false, cancelled: false }
-const userIds = (cab) => cab.members.map((member) => member.user)
+const tellOthers = (req, cab, says) => tell(
+  cab.members.map((member) => member.user).filter((user) => !user.equals(req.user._id)), `${req.user.name} ${says}`, '/trips',
+)
 
 // Everyone going to the same place, whose pickup is on the way.
 const fits = (cab, from, to) => runsOn(cab, cab.date) && distance(cab.to, to) <= MAX_WALK && Boolean(matchRide(cab, from, cab.to))
@@ -79,7 +81,7 @@ cabs.post('/:id/join', async (req, res) => {
     { $push: { members: { user: req.user._id, from } } },
   )
   if (!joined) fail(409, 'That cab is full, or you’re already in it')
-  notify(...userIds(cab))
+  await tellOthers(req, cab, 'joined your shared cab')
   res.json({ ok: true })
 })
 
@@ -93,14 +95,15 @@ cabs.post('/:id/leave', async (req, res) => {
     { $pull: { members: { user } } },
   )
   if (!cab) fail(409, 'This cab is already booked or cancelled')
-  notify(...userIds(cab))
+  if (leaving) await tellOthers(req, cab, 'left your shared cab')
+  else await tell([user], `${req.user.name} removed you from a shared cab`, '/trips')
   res.json({ ok: true })
 })
 
 cabs.post('/:id/cancel', async (req, res) => {
   const cab = await Cab.findOneAndUpdate({ _id: req.params.id, host: req.user._id, cancelled: false }, { cancelled: true })
   if (!cab) fail(404, 'Cab not found')
-  notify(...userIds(cab))
+  await tellOthers(req, cab, 'cancelled your shared cab')
   res.json({ ok: true })
 })
 
@@ -117,6 +120,6 @@ cabs.post('/:id/booked', async (req, res) => {
     { updatePipeline: true },
   )
   if (!cab) fail(404, 'Cab not found')
-  notify(...userIds(cab))
+  await tellOthers(req, cab, `booked your cab, ${plate}`)
   res.json({ ok: true })
 })

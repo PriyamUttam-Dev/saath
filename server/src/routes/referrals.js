@@ -4,7 +4,7 @@ import { z } from 'zod'
 import { isAdmin } from '../auth.js'
 import { fail } from '../http.js'
 import { hiddenFrom, PUBLIC, Referral, Report, User } from '../models.js'
-import { notify } from '../realtime.js'
+import { tell } from '../tell.js'
 
 const WEEKLY_LIMIT = 5
 const files = () => new mongoose.mongo.GridFSBucket(mongoose.connection.db, { bucketName: 'resumes' })
@@ -38,7 +38,7 @@ referrals.post('/', async (req, res) => {
   if (thisWeek >= WEEKLY_LIMIT) fail(429, `You can ask for ${WEEKLY_LIMIT} referrals a week`)
   if (await Referral.exists({ from: me, to: person._id, status: 'sent' })) fail(409, 'You’ve already asked this person')
   await Referral.create({ from: me, to: person._id, role, note })
-  notify(person._id)
+  await tell([person._id], `${req.user.name} asked you for a referral`, '/referrals')
   res.status(201).json({ ok: true })
 })
 
@@ -49,7 +49,7 @@ referrals.post('/:id/:status', async (req, res) => {
   if (!Object.hasOwn(STEPS, status)) fail(404, 'Not found')
   const changed = await Referral.findOneAndUpdate({ _id: id, to: req.user._id, status: { $in: STEPS[status] } }, { status })
   if (!changed) fail(409, 'This has already changed. Check the latest status.')
-  notify(changed.from)
+  await tell([changed.from], `${req.user.name} ${status === 'referred' ? 'referred you' : `${status} your referral request`}`, '/referrals')
   res.json({ ok: true })
 })
 

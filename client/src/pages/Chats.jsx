@@ -2,7 +2,8 @@ import { useEffect, useRef } from 'react'
 import { Link, useParams } from 'react-router'
 import { useGet, useMe, useSend } from '../api.js'
 import { formatWork } from '../format.js'
-import { Safety, Sample } from '../parts.jsx'
+import { Bones, Button, Icon, Safety, Sample } from '../parts.jsx'
+import Face from '../Face.jsx'
 import s from '../app.module.css'
 
 export default function Chats() {
@@ -12,13 +13,15 @@ export default function Chats() {
     <div className={s.chats} data-open={Boolean(id)}>
       <section>
         <h1>Chats</h1>
+        {chats.isPending && <Bones />}
         {chats.error && <p className={s.error} role="alert">{chats.error.message}</p>}
-        {chats.data?.length === 0 && <p className={s.empty}>Connect with someone to start a chat. <Link to="/people">Find people</Link></p>}
+        {chats.data?.length === 0 && <div className={s.empty}><p>Connect with someone to start a chat.</p><div className={s.actions}><Link className={s.button} to="/people">Find people</Link></div></div>}
         <ul>
           {chats.data?.map(({ person, last, unread }) => (
             <li key={person._id}>
               <Link to={`/chats/${person._id}`} aria-current={person._id === id ? 'page' : undefined}>
-                <strong>{person.name}</strong>
+                <Face person={person} size={50} />
+                <strong>{person.name} <Sample person={person} /></strong>
                 {unread > 0 && <b aria-label={`${unread} unread`}>{unread}</b>}
                 <span>{last ?? 'Say hello'}</span>
               </Link>
@@ -47,14 +50,19 @@ function Thread({ id }) {
   }
 
   if (chat.error) return <p className={s.error} role="alert">{chat.error.message} <Link to="/chats">Back to chats</Link></p>
-  if (!chat.data) return <p className={s.empty}>Loading…</p>
+  if (!chat.data) return <Bones />
   const { person } = chat.data
   return (
     <section className={s.thread}>
       <header>
-        <Link to="/chats" className={s.back}>All chats</Link>
-        <h2>{person.name} <Sample person={person} /></h2>
-        <p>{formatWork(person)} <small>(not verified)</small></p>
+        <div className={s.who}>
+          <Link to="/chats" className={s.back} aria-label="All chats"><Icon name="back" /></Link>
+          <Face person={person} size={48} />
+          <div>
+            <h2>{person.name} <Sample person={person} /></h2>
+            <small>{formatWork(person)} (not verified)</small>
+          </div>
+        </div>
         <Safety person={person} />
       </header>
       <ol aria-live="polite">
@@ -64,7 +72,7 @@ function Thread({ id }) {
       </ol>
       <form onSubmit={submit}>
         <input name="text" aria-label="Message" placeholder="Write a message" required maxLength={1000} autoComplete="off" />
-        <button disabled={send.isPending}>Send</button>
+        <Button busy={send.isPending}>Send</Button>
         {send.error && <p className={s.error} role="alert">{send.error.message}</p>}
       </form>
     </section>

@@ -16,7 +16,7 @@ export default function RouteMap({ from, to, route, onPick }) {
 
   useEffect(() => {
     const created = new Map({
-      container: box.current, style: 'https://tiles.openfreemap.org/styles/liberty', center: [77.12, 28.53], zoom: 9.5,
+      container: box.current, style: 'https://tiles.openfreemap.org/styles/positron', center: [77.12, 28.53], zoom: 9.5,
     })
     created.addControl(new NavigationControl({ showCompass: false }))
     created.on('click', (event) => pick.current(event.lngLat))
@@ -24,7 +24,7 @@ export default function RouteMap({ from, to, route, onPick }) {
       created.addSource('route', { type: 'geojson', data: line([]) })
       created.addLayer({
         id: 'route', type: 'line', source: 'route',
-        layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#c5122f', 'line-width': 5 },
+        layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#c8145c', 'line-width': 6 },
       })
       setMap(created)
     })
@@ -33,7 +33,7 @@ export default function RouteMap({ from, to, route, onPick }) {
 
   useEffect(() => {
     if (!map) return
-    const markers = [[from, '#00633a'], [to, '#c5122f']].filter(([place]) => place)
+    const markers = [[from, '#10372e'], [to, '#c8145c']].filter(([place]) => place)
       .map(([place, color]) => new Marker({ color }).setLngLat(place).addTo(map))
     if (from && to) map.fitBounds(new LngLatBounds(from, from).extend(to), { padding: { top: 90, bottom: 45, left: 50, right: 60 }, maxZoom: 14 })
     else if (from || to) map.easeTo({ center: from ?? to, zoom: Math.max(map.getZoom(), 12) })

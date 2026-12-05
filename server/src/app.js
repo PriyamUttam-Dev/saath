@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url'
 import cookieParser from 'cookie-parser'
 import express from 'express'
 import helmet from 'helmet'
@@ -9,13 +10,21 @@ import { bookings } from './routes/bookings.js'
 import { cabs } from './routes/cabs.js'
 import { chats, people } from './routes/people.js'
 import { login } from './routes/login.js'
+import { notifications } from './routes/notifications.js'
 import { places } from './routes/places.js'
 import { referrals, resumes } from './routes/referrals.js'
 import { rides } from './routes/rides.js'
 
 export const app = express()
 
-app.use(helmet())
+const PRODUCTION = process.env.NODE_ENV === 'production'
+// The host passes requests on, so this reads the visitor's details instead of the host's.
+if (PRODUCTION) app.set('trust proxy', 1)
+
+const MAPS = 'https://tiles.openfreemap.org'
+app.use(helmet({
+  contentSecurityPolicy: { directives: { connectSrc: ["'self'", MAPS], imgSrc: ["'self'", 'data:', 'blob:', MAPS], workerSrc: ["'self'", 'blob:'] } },
+}))
 app.use(express.json())
 app.use(cookieParser())
 
@@ -32,9 +41,16 @@ app.use('/api/bookings', bookings)
 app.use('/api/cabs', cabs)
 app.use('/api/people', people)
 app.use('/api/chats', chats)
+app.use('/api/notifications', notifications)
 app.use('/api/referrals', referrals)
 app.use('/api/resumes', resumes)
 app.use('/api/admin', requireAdmin, admin)
 
 app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }))
+if (PRODUCTION) {
+  // One server for the site and the API. Any other address opens the site, which shows the right page.
+  const site = fileURLToPath(new URL('../../client/dist', import.meta.url))
+  app.use(express.static(site))
+  app.get('/{*page}', (req, res) => res.sendFile('index.html', { root: site }))
+}
 app.use(onError)

@@ -5,27 +5,29 @@ import { matchRide } from '../geo.js'
 import { fail } from '../http.js'
 import { Booking, hiddenFrom, Ride, Trip } from '../models.js'
 import { notify } from '../realtime.js'
+import { tell } from '../tell.js'
 import { place } from './places.js'
 import { futureDay, runsOn } from './rides.js'
 
 const GOING = ['accepted', 'riding', 'completed']
 
 // Every allowed step: who can take it, which field it changes, and what that field must be first.
+// The other person is told "<name> <says>".
 const ACTIONS = {
-  accept: { by: 'driver', field: 'status', from: ['requested'], to: 'accepted' },
-  decline: { by: 'driver', field: 'status', from: ['requested'], to: 'declined', ends: true },
-  cancel: { by: 'either', field: 'status', from: ['requested', 'accepted'], to: 'cancelled', ends: true },
-  start: { by: 'driver', field: 'status', from: ['accepted'], to: 'riding' },
-  complete: { by: 'driver', field: 'status', from: ['riding'], to: 'completed', ends: true },
+  accept: { by: 'driver', field: 'status', from: ['requested'], to: 'accepted', says: 'accepted your seat request' },
+  decline: { by: 'driver', field: 'status', from: ['requested'], to: 'declined', ends: true, says: 'declined your seat request' },
+  cancel: { by: 'either', field: 'status', from: ['requested', 'accepted'], to: 'cancelled', ends: true, says: 'cancelled your trip together' },
+  start: { by: 'driver', field: 'status', from: ['accepted'], to: 'riding', says: 'started your trip' },
+  complete: { by: 'driver', field: 'status', from: ['riding'], to: 'completed', ends: true, says: 'finished your trip' },
 
-  paid: { by: 'rider', field: 'payment', from: ['due'], to: 'marked', also: { status: { $in: GOING } } },
-  received: { by: 'driver', field: 'payment', from: ['marked'], to: 'confirmed' },
-  notReceived: { by: 'driver', field: 'payment', from: ['marked'], to: 'due' },
+  paid: { by: 'rider', field: 'payment', from: ['due'], to: 'marked', also: { status: { $in: GOING } }, says: 'says they’ve paid you' },
+  received: { by: 'driver', field: 'payment', from: ['marked'], to: 'confirmed', says: 'got your payment' },
+  notReceived: { by: 'driver', field: 'payment', from: ['marked'], to: 'due', says: 'didn’t get your payment' },
 
-  askRefund: { by: 'rider', field: 'refund', from: ['none'], to: 'asked', also: { payment: { $in: ['marked', 'confirmed'] } } },
-  sendRefund: { by: 'driver', field: 'refund', from: ['asked'], to: 'sent' },
-  gotRefund: { by: 'rider', field: 'refund', from: ['sent'], to: 'done' },
-  dispute: { by: 'either', field: 'refund', from: ['asked', 'sent'], to: 'disputed' },
+  askRefund: { by: 'rider', field: 'refund', from: ['none'], to: 'asked', also: { payment: { $in: ['marked', 'confirmed'] } }, says: 'asked for a refund' },
+  sendRefund: { by: 'driver', field: 'refund', from: ['asked'], to: 'sent', says: 'says they’ve sent your refund' },
+  gotRefund: { by: 'rider', field: 'refund', from: ['sent'], to: 'done', says: 'got your refund' },
+  dispute: { by: 'either', field: 'refund', from: ['asked', 'sent'], to: 'disputed', says: 'asked an admin to check a refund' },
 }
 
 async function takeSeat({ ride: rideId, date }) {
@@ -73,13 +75,13 @@ bookings.post('/', async (req, res) => {
     ride: ride._id, driver: ride.driver, rider: req.user._id, date, time: ride.time, from, to,
     km: match.km, fare: match.fare, payment: match.fare ? 'due' : 'free', pin: String(randomInt(1000, 10000)),
   })
-  notify(ride.driver)
+  await tell([ride.driver], `${req.user.name} asked for a seat`, '/trips')
   res.status(201).json({ ok: true })
 })
 
 bookings.post('/:id/:action', async (req, res) => {
   if (!Object.hasOwn(ACTIONS, req.params.action)) fail(404, 'Not found')
-  const { by, field, from, to, also, ends } = ACTIONS[req.params.action]
+  const { by, field, from, to, also, ends, says } = ACTIONS[req.params.action]
   const me = req.user._id
   const mine = { _id: req.params.id, ...(by === 'either' ? { $or: [{ rider: me }, { driver: me }] } : { [by]: me }) }
   const booking = await Booking.findOne(mine)
@@ -100,6 +102,7 @@ bookings.post('/:id/:action', async (req, res) => {
   if (to === 'cancelled' && before?.status === 'accepted') await returnSeat(booking)
   if (!before) fail(409, 'This has already changed. Check the latest status.')
 
-  notify(booking.rider, booking.driver)
+  notify(me)
+  await tell([booking.rider.equals(me) ? booking.driver : booking.rider], `${req.user.name} ${says}`, '/trips')
   res.json({ ok: true })
 })

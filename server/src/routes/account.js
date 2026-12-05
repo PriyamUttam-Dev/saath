@@ -3,12 +3,25 @@ import { z } from 'zod'
 import { endSession, isAdmin, requireUser } from '../auth.js'
 import { today } from '../dates.js'
 import { fail } from '../http.js'
-import { Booking, Cab, Connection, Message, Referral, Ride, Session, User } from '../models.js'
+import { Booking, Cab, Connection, Device, Message, Notification, Referral, Ride, Session, User } from '../models.js'
 import { place } from './places.js'
 import { deleteResume } from './referrals.js'
 
 const phone = z.string().regex(/^[6-9]\d{9}$/, 'Enter a 10-digit Indian mobile number')
 const text = (max) => z.string().trim().max(max, `Keep it under ${max} characters`).default('')
+
+// "github.com/name" is fine. Anything that isn't a web page, such as javascript:, is refused.
+const link = z.string().trim().max(200, 'That link is too long')
+  .transform((value) => (/^[a-z][a-z\d+.-]*:/i.test(value) ? value : `https://${value}`))
+  .pipe(z.url({ protocol: /^https$/, hostname: z.regexes.domain, error: 'Links should look like linkedin.com/in/your-name' }))
+const time = z.iso.time({ precision: -1, error: 'Choose a time' })
+
+const commute = z.object({
+  home: z.object(place.shape, 'Search for your home stop and choose it from the list'),
+  leave: time,
+  back: time,
+  days: z.array(z.int().min(0).max(6)).min(1, 'Choose at least one day').max(7),
+})
 
 const profile = z.object({
   name: z.string().trim().min(2, 'Enter your name').max(60),
@@ -19,6 +32,9 @@ const profile = z.object({
   role: text(80),
   about: text(300),
   skills: text(200),
+  interests: text(200),
+  askMe: text(120),
+  links: z.array(link).max(3, 'Add up to 3 links').default([]),
   targetRoles: text(120),
   experience: z.coerce.number().min(0).max(50).default(0),
   upiId: z.string().trim().regex(/^([\w.-]{2,}@[a-z]{2,})?$/i, 'That UPI ID doesn’t look right. It should be like name@bank.').default(''),
@@ -46,6 +62,11 @@ account.put('/me', requireUser, async (req, res) => {
   res.json({ ok: true })
 })
 
+account.put('/me/commute', requireUser, async (req, res) => {
+  await User.updateOne({ _id: req.user._id }, { commute: commute.parse(req.body) })
+  res.json({ ok: true })
+})
+
 account.delete('/me', requireUser, async (req, res) => {
   const me = req.user._id
   const mine = { $or: [{ from: me }, { to: me }] }
@@ -57,6 +78,7 @@ account.delete('/me', requireUser, async (req, res) => {
   await Promise.all([
     Ride.deleteMany({ driver: me }), Connection.deleteMany(mine), Message.deleteMany(mine),
     Referral.deleteMany(mine), Session.deleteMany({ user: me }),
+    Notification.deleteMany({ user: me }), Device.deleteMany({ user: me }),
     Cab.deleteMany({ host: me }), Cab.updateMany({ 'members.user': me }, { $pull: { members: { user: me } } }),
   ])
   await User.deleteOne({ _id: me })

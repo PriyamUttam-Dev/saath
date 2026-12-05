@@ -6,7 +6,8 @@ import nodemailer from 'nodemailer'
 
 Object.assign(process.env, { JWT_SECRET: 'test', TEST_LOGIN: '1', ADMIN_EMAILS: 'admin@example.com' })
 const { app } = await import('../src/app.js')
-const { Booking, Cab, DailyActivity, LoginCode, Ride, Session, Trip, User } = await import('../src/models.js')
+const { Booking, Cab, DailyActivity, Device, LoginCode, Ride, Session, Trip, User } = await import('../src/models.js')
+const { push } = await import('../src/tell.js')
 const { daysAgo } = await import('../src/dates.js')
 
 const A = { name: 'A', lat: 28.5, lng: 77.0 }
@@ -130,6 +131,33 @@ test('people can only chat once connected, and blocking stops it', async () => {
   assert.equal((await a(`/chats/${b.id}`, { text: 'Hi' })).status, 404)
 })
 
+test('people are notified once, and only on devices that still want alerts', async (t) => {
+  const sent = []
+  t.mock.method(push, 'send', async (device, message) => {
+    sent.push([device.endpoint, JSON.parse(message)])
+    if (device.endpoint.endsWith('gone')) throw Object.assign(new Error(), { statusCode: 410 })
+  })
+  const [a, b] = [await login(undefined, { name: 'Asha' }), await login()]
+  const device = (endpoint) => ({ endpoint, keys: { p256dh: 'x', auth: 'y' } })
+  assert.equal((await b('/notifications/devices', device('https://localhost/secret'))).status, 400)
+  assert.equal((await b('/notifications/devices', device('https://fcm.googleapis.com.evil.com/x'))).status, 400)
+  for (const name of ['ok', 'gone']) assert.equal((await b('/notifications/devices', device(`https://fcm.googleapis.com/${name}`))).status, 200)
+  const until = async (done) => { while (!(await done())) await new Promise((next) => setTimeout(next, 10)) }
+
+  await a(`/people/${b.id}/connect`, {})
+  await until(async () => sent.length === 2 && (await Device.countDocuments({ user: b.id })) === 1)
+  assert.deepEqual(sent[0][1], { text: 'Asha wants to connect', url: '/people?tab=nearby&q=Asha' })
+  await b(`/people/${a.id}/connect`, {})
+  await a(`/chats/${b.id}`, { text: 'Hi' })
+  await a(`/chats/${b.id}`, { text: 'Are you there?' })
+  const list = async () => (await b('/notifications')).data.map((n) => [n.text, n.read])
+  assert.deepEqual(await list(), [['New message from Asha', false], ['Asha wants to connect', false]])
+  assert.equal((await b(`/chats/${a.id}`)).data.person.location, undefined)
+  assert.deepEqual(await list(), [['New message from Asha', true], ['Asha wants to connect', false]])
+  await b('/notifications/read', {})
+  assert.ok((await list()).every(([, read]) => read))
+})
+
 test('people going the same way share a cab, and only fill its seats', async () => {
   const [host, ...others] = await Promise.all(Array.from({ length: 6 }, () => login()))
   const cab = await Cab.create({
@@ -169,9 +197,25 @@ test('people are split into nearby and other workplaces', async () => {
   const far = await login(undefined, { hub: { ...office, lat: 20.1 } }) // about 11 km away
   const tab = async (name) => (await me(`/people?tab=${name}`)).data.map((person) => person._id)
   assert.deepEqual(await tab('nearby'), [same.id, near.id])
+  assert.deepEqual(await tab('work'), [same.id])
   const other = await tab('other')
   assert.ok(other.includes(far.id) && !other.includes(near.id) && !other.includes(same.id))
   assert.equal((await me('/people?tab=nearby')).data[0].location, undefined)
+})
+
+test('profile links must be web pages, and a saved commute stays private', async () => {
+  const spot = { name: 'Quiet office', lat: 12, lng: 80 }
+  const me = await login(undefined, { hub: spot })
+  const other = await login(undefined, { hub: spot })
+  const { data } = await me('/me')
+  const save = async (links) => (await me('/me', { name: data.name, phone: data.phone, workStatus: 'working', hub: spot, links }, 'PUT')).status
+  for (const bad of ['javascript:alert(1)', 'http://example.com', 'not a link']) assert.equal(await save([bad]), 400)
+  assert.equal(await save(['github.com/test']), 200)
+  assert.equal((await me('/me/commute', { home: A, leave: '09:00', back: '18:30', days: [] }, 'PUT')).status, 400)
+  assert.equal((await me('/me/commute', { home: A, leave: '09:00', back: '18:30', days: [1] }, 'PUT')).status, 200)
+  assert.equal((await me('/me')).data.commute.home.name, 'A')
+  const [seen] = (await other('/people?tab=work')).data
+  assert.deepEqual([seen.links, seen.commute], [['https://github.com/test'], undefined])
 })
 
 test('people with the chosen job role come first', async () => {

@@ -3,7 +3,8 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { useGet, useMe, useSend } from '../api.js'
 import { formatDay, formatTime, today } from '../format.js'
-import { Action, Pay, Sample } from '../parts.jsx'
+import { Action, Bones, Button, Pay, Sample } from '../parts.jsx'
+import Face from '../Face.jsx'
 import s from '../app.module.css'
 
 const vehicle = (seats) => (seats < 4 ? 'Auto' : seats === 4 ? 'Cab' : 'XL cab')
@@ -18,8 +19,8 @@ function uberTrip({ members, to }) {
 }
 
 // On the Rides page: find people going to the same place, or start a new group.
-export function ShareCab({ from, to }) {
-  const [date, setDate] = useState(today())
+export function ShareCab({ from, to, date: wanted }) {
+  const [date, setDate] = useState(wanted ?? today())
   const navigate = useNavigate()
   const send = useSend()
   const search = { from, to, date }
@@ -32,21 +33,21 @@ export function ShareCab({ from, to }) {
   return (
     <>
       <div className={s.form}>
-        <p>No car? Share an auto or cab with people going to the same place. One of you books it on Uber or Rapido, and everyone splits the fare.</p>
+        <p className={s.lead}>No car? Share an auto or cab with people going to the same place. One of you books it on Uber or Rapido, and everyone splits the fare.</p>
         <label>Date<input type="date" min={today()} value={date} onChange={(event) => setDate(event.target.value)} /></label>
       </div>
       {!from || !to ? <p className={s.empty}>Choose where you’re going to see who you can share with.</p> : (
         <>
           <div aria-live="polite">
-            {cabs.isLoading && <p className={s.empty}>Looking for people…</p>}
+            {cabs.isLoading && <Bones />}
             {cabs.error && <p className={s.error}>{cabs.error.message}</p>}
             {cabs.data?.length === 0 && <p className={s.empty}>No one is sharing a cab this way yet. Start one below.</p>}
             <ul className={s.list}>
               {cabs.data?.map((cab) => (
                 <li key={cab._id}>
-                  <strong className={s.plate}>{formatTime(cab.time)}</strong>
+                  <strong className={s.time}>{formatTime(cab.time)}</strong>
                   <div>
-                    <h2>{cab.host.name} <Sample person={cab.host} /></h2>
+                    <h3>{cab.host.name} <Sample person={cab.host} /></h3>
                     <p>{vehicle(cab.seats)} to {cab.to.name}</p>
                     <p>{cab.joined} of {cab.seats} people so far</p>
                   </div>
@@ -68,7 +69,7 @@ export function ShareCab({ from, to }) {
               </label>
             </div>
             {send.error && <p className={s.error} role="alert">{send.error.message}</p>}
-            <button disabled={send.isPending}>Find people to share with</button>
+            <Button busy={send.isPending}>Find people to share with</Button>
           </form>
         </>
       )}
@@ -94,7 +95,7 @@ function SharedCab({ cab }) {
   const open = !booked && !cancelled
   return (
     <li>
-      <strong className={s.plate}>{formatTime(cab.time)}</strong>
+      <strong className={s.time}>{formatTime(cab.time)}</strong>
       <div>
         <h3>{vehicle(seats)} to {cab.to.name}</h3>
         <p>{formatDay(cab.date)}, {members.length} of {seats} people</p>
@@ -105,7 +106,7 @@ function SharedCab({ cab }) {
         <ol className={s.stops}>
           {members.map(({ user, from }) => (
             <li key={user._id}>
-              <strong>{user._id === me._id ? 'You' : user.name} <Sample person={user} /></strong>
+              <strong className={s.who}><Face person={user} size={32} />{user._id === me._id ? 'You' : user.name} <Sample person={user} /></strong>
               <span>{from.name}</span>
               {user._id !== me._id && !cancelled && (
                 <span className={s.actions}>
@@ -122,7 +123,7 @@ function SharedCab({ cab }) {
           : <p className={s.money}>{host.name} will book when everyone’s ready.</p>)}
         {!cancelled && (
           <div className={s.actions}>
-            <a href="tel:112">Call 112 in an emergency</a>
+            <a className={`${s.button} ${s.sos}`} href="tel:112">Call 112 in an emergency</a>
             {isHost ? <Action to={`/cabs/${cab._id}/cancel`} className={s.danger} confirm="Cancel this cab for everyone?">Cancel</Action>
               : open && <Action to={`/cabs/${cab._id}/leave`} className={s.danger} confirm="Leave this cab?">Leave</Action>}
           </div>
@@ -145,8 +146,8 @@ function Book({ cab }) {
         <>
           <p>Uber opens with the stops filled in. Rapido doesn’t allow that, so add them yourself.</p>
           {leftOut && <p>Uber allows 5 pickups. Ask {leftOut.user.name} to meet you at another stop.</p>}
-          <a href={link} target="_blank" rel="noreferrer">Book on Uber</a>
-          <a href="https://www.rapido.bike/" target="_blank" rel="noreferrer">Open Rapido</a>
+          <a className={s.button} href={link} target="_blank" rel="noreferrer">Book on Uber</a>
+          <a className={`${s.button} ${s.plain}`} href="https://www.rapido.bike/" target="_blank" rel="noreferrer">Open Rapido</a>
         </>
       )}
       <details className={s.more}>
@@ -156,7 +157,7 @@ function Book({ cab }) {
           <label>Vehicle number<input name="plate" defaultValue={cab.plate} minLength={4} maxLength={15} placeholder="DL 01 AB 1234" required /></label>
           {!cab.booked && <p>This splits the fare and stops new people joining.</p>}
           {send.error && <p className={s.error} role="alert">{send.error.message}</p>}
-          <button disabled={send.isPending}>Save</button>
+          <Button busy={send.isPending}>Save</Button>
         </form>
       </details>
     </div>

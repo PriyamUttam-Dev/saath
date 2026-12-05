@@ -8,6 +8,8 @@ Each stage is finished when the user has tried it and approved the commit.
 | 2 | Email login, profile, work status | You can sign up with your email | Ready to try. Needs a Gmail app password to send codes. |
 | 3 to 5 | Offer, search and book rides; rider and driver dashboards | Two accounts complete a booking | Ready to try |
 | Added | Share an auto or cab, booked on Uber or Rapido | Two accounts share a cab and split the fare | Ready to try |
+| Added | Notifications, with alerts while Saath is closed | An alert arrives on your phone | Ready to try |
+| Added | New look, a saved commute and richer profiles | Every page uses it | Ready to try |
 | 6 | First version online | It opens on your phone | |
 | 7 | UPI payments and refunds | ₹1 is sent and refunded | Built. Needs a real ₹1 test. |
 | 8 to 9 | Nearby and other workplaces, job role priority, connections, chat | Two accounts can message | Ready to try |
@@ -21,18 +23,19 @@ Each stage is finished when the user has tried it and approved the commit.
 
 ## Before publishing
 
-1. Send a real login email. Move from Gmail to an email service once there are hundreds of logins a day.
-2. Move the database to MongoDB Atlas
-3. Replace the free map services, which aren't meant for a live product, with Ola Maps
-4. Serve the website from Express and allow the map in its security headers
-5. Set a new `JWT_SECRET`, the real `ADMIN_EMAILS` and `NODE_ENV=production`
-6. Set Express's `trust proxy`, so the limit on login tries counts each visitor separately
+`render.yaml` holds the hosting setup. The site and API run as one service.
+
+1. Move the database to MongoDB Atlas, and allow Render's IP addresses there
+2. Set up Brevo for login emails, because Render's free plan blocks Gmail's normal sending
+3. Create the Render service and fill in the values it asks for
+4. Replace the free map services with Ola Maps before promoting it widely
 
 ## Accounts needed
 
 | Account | For | Needed by |
 |---|---|---|
-| Gmail | Login codes | Now |
+| Gmail | Login codes on your laptop | Now |
+| Brevo | Login codes on the live site | Before publishing |
 | MongoDB Atlas | Database | Before publishing |
 | Ola Maps | Maps and routes | Before publishing |
 | Render | Hosting | Before publishing |
@@ -51,7 +54,10 @@ Each stage is finished when the user has tried it and approved the commit.
 | Local database, test mode and free map services for now | Everything can be tried before any accounts are set up |
 | Features are stops on a road after login | New people can see what to do next, and every stop stays open |
 | Cabs are booked in Uber or Rapido, not inside Saath | Uber has to approve apps that book rides. We found no public Rapido API. |
-| Truck art design | The most memorable of three options, and familiar to people in India |
+| Browser alerts instead of texts or emails | Free, with no daily limit of ours to manage |
+| Green and rani pink, with a route line joining people | Replaced truck art. Easier to use every day, and its own look rather than a copy of Uber or Rapido. |
+| The saved commute is stored on the server | It works on your phone and laptop. Only you can see your home stop. |
+| Initials for real people, drawings only for samples | We don't ask for photos yet, and shouldn't guess what someone looks like |
 
 ## After launch
 

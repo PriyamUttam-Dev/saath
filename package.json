@@ -2,12 +2,16 @@
   "name": "saath",
   "private": true,
   "type": "module",
+  "engines": {
+    "node": "24.x"
+  },
   "workspaces": [
     "client",
     "server"
   ],
   "scripts": {
     "dev": "concurrently -k -n db,server,client \"npm run db -w server\" \"npm run dev -w server\" \"npm run dev -w client\"",
+    "start": "npm start -w server",
     "build": "npm run build -w client",
     "test": "npm test -w server"
   },

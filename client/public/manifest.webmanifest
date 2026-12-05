@@ -1,0 +1,8 @@
+{
+  "name": "Saath",
+  "short_name": "Saath",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#10372e"
+}

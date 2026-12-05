@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { useGet } from '../api.js'
 import { formatDay, formatFare, formatTime, formatWork } from '../format.js'
-import { Action, Pay, Sample } from '../parts.jsx'
+import { Bones, Action, Pay, Sample } from '../parts.jsx'
+import Face from '../Face.jsx'
 import { MyCabs } from './Cabs.jsx'
 import s from '../app.module.css'
 
@@ -24,8 +25,9 @@ export default function Trips() {
   return (
     <div className={s.narrow}>
       <h1>Your trips</h1>
+      {trips.isPending && <Bones />}
       {(trips.error ?? rides.error) && <p className={s.error} role="alert">{(trips.error ?? rides.error).message}</p>}
-      {trips.data?.length === 0 && cabs.data?.length === 0 && <p className={s.empty}>You have no trips yet. <Link to="/rides">Find or offer a ride</Link></p>}
+      {trips.data?.length === 0 && cabs.data?.length === 0 && <div className={s.empty}><p>You have no trips yet.</p><div className={s.actions}><Link className={s.button} to="/">See today’s rides</Link><Link className={`${s.button} ${s.plain}`} to="/rides" state={{ mode: 'offer' }}>Offer your car</Link></div></div>}
       <MyCabs />
       {groups.map(([title, list]) => list?.length > 0 && (
         <section key={title}>
@@ -39,7 +41,7 @@ export default function Trips() {
           <ul className={s.list}>
             {rides.data.map((ride) => (
               <li key={ride._id}>
-                <strong className={s.plate}>{formatTime(ride.time)}</strong>
+                <strong className={s.time}>{formatTime(ride.time)}</strong>
                 <div>
                   <h3>{ride.from.name} to {ride.to.name}</h3>
                   <p>{ride.date ? formatDay(ride.date) : ride.days.length === 7 ? 'Every day' : `Every ${ride.days.map((day) => DAYS[day]).join(', ')}`}</p>
@@ -66,10 +68,10 @@ function Trip({ trip }) {
 
   return (
     <li>
-      <strong className={s.plate}>{formatTime(trip.time)}</strong>
+      <Face person={other} size={50} />
       <div>
         <h3>{trip.isRider ? `Ride with ${other.name}` : `${other.name} is riding with you`} <Sample person={other} /></h3>
-        <p>{formatDay(trip.date)}, {trip.from.name} to {trip.to.name}</p>
+        <p>{formatDay(trip.date)} at {formatTime(trip.time)}, {trip.from.name} to {trip.to.name}</p>
         {other.role && <p>{formatWork(other)} <small>(not verified)</small></p>}
       </div>
       <b>{formatFare(trip.fare)}</b>
@@ -89,8 +91,8 @@ function Trip({ trip }) {
             </>
           )}
           {!trip.isRider && trip.status === 'riding' && step('complete', 'Finish trip')}
-          {trip.active && other._id && <Link to={`/chats/${other._id}`}>Chat</Link>}
-          {going && <a href="tel:112">Call 112 in an emergency</a>}
+          {trip.active && other._id && <Link className={`${s.button} ${s.plain}`} to={`/chats/${other._id}`}>Chat</Link>}
+          {going && <a className={`${s.button} ${s.sos}`} href="tel:112">Call 112 in an emergency</a>}
           {['requested', 'accepted'].includes(trip.status) && step('cancel', 'Cancel', { className: s.danger, confirm: 'Cancel this trip?' })}
         </div>
         {trip.fare > 0 && <Money trip={trip} other={other} step={step} />}

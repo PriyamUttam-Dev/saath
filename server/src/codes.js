@@ -10,8 +10,22 @@ const DAILY_CODES = 5
 const MAX_TRIES = 5
 const hash = (email, code) => createHmac('sha256', process.env.JWT_SECRET).update(`${email}:${code}`).digest('hex')
 
+// Render's free plan blocks normal email sending, so this uses a web request instead.
+async function sendWithBrevo({ key, user, to, subject, text }) {
+  const res = await fetch('https://api.brevo.com/v3/smtp/email', {
+    method: 'POST',
+    headers: { 'api-key': key, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ sender: { name: 'Saath', email: user }, to: [{ email: to }], subject, textContent: text }),
+    signal: AbortSignal.timeout(10000),
+  }).catch(() => null)
+  if (res?.ok) return
+  console.error('Login email failed', res?.status, res && (await res.json().catch(() => ({}))).code)
+  fail(502, 'We couldn’t send the email. Try again in a minute.')
+}
+
 async function sendMail(to, subject, text) {
-  const { GMAIL_USER: user, GMAIL_APP_PASSWORD: pass } = process.env
+  const { GMAIL_USER: user, GMAIL_APP_PASSWORD: pass, BREVO_API_KEY: key } = process.env
+  if (key) return sendWithBrevo({ key, user, to, subject, text })
   if (!user || !pass) fail(503, 'Login emails aren’t set up yet')
   try {
     // Google shows the app password with spaces, but they aren't part of it.
@@ -45,7 +59,7 @@ export async function sendCode(email) {
     if (err.code === 11000) fail(429, `Wait ${WAIT_SECONDS} seconds before asking for another code. You can get ${DAILY_CODES} unused codes a day.`)
     throw err
   }
-  if (TEST_MODE && (isSample || !process.env.GMAIL_APP_PASSWORD)) return code
+  if (TEST_MODE && (isSample || !(process.env.GMAIL_APP_PASSWORD || process.env.BREVO_API_KEY))) return code
   await sendMail(email, `${code} is your Saath code`, `Your Saath code is ${code}. It works for 10 minutes. Don’t share it with anyone.\n\nIf you didn’t ask for this, you can ignore this email.`)
 }
 
