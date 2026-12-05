@@ -23,3 +23,8 @@ startRealtime(server)
 const port = process.env.PORT ?? 3000
 // Test mode shows login codes, so keep it off the network.
 server.listen(port, TEST_MODE ? 'localhost' : undefined, () => console.log(`API running on http://localhost:${port}`))
+
+// Render's free plan sleeps after 15 minutes without visits, and waking takes about a minute.
+// Visiting our own public address every 10 minutes keeps it awake. Render gives enough free hours for one site all month.
+const site = process.env.RENDER_EXTERNAL_URL
+if (site) setInterval(() => fetch(`${site}/api/health`, { signal: AbortSignal.timeout(30000) }).catch((err) => console.error('Keep-awake failed', err.name)), 10 * 60e3)

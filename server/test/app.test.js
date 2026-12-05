@@ -383,3 +383,26 @@ test('only the people on a running trip see each other move', async () => {
   assert.equal(await heard(seat), null)
   for (const socket of [car, seat, outsider, late, after]) socket.disconnect()
 })
+
+test('routes try again, then use the backup service, and say so when both fail', async (t) => {
+  const person = await login()
+  const real = globalThis.fetch
+  const asked = []
+  let backupWorks = true
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    const host = new URL(url).host
+    if (host.startsWith('localhost')) return real(url, options)
+    asked.push(host)
+    if (host === 'routing.openstreetmap.de' && backupWorks) {
+      return Response.json({ routes: [{ geometry: { coordinates: [[77.0, 28.5], [77.1, 28.5]] }, distance: 9800, duration: 900 }] })
+    }
+    return new Response('busy', { status: 503 })
+  })
+  t.mock.method(console, 'error', () => {})
+  const route = await person('/places/route?points=77.0,28.5;77.1,28.5')
+  assert.equal(route.status, 200)
+  assert.equal(route.data.km, 9.8)
+  assert.deepEqual(asked, ['router.project-osrm.org', 'router.project-osrm.org', 'routing.openstreetmap.de'])
+  backupWorks = false
+  assert.equal((await person('/places/route?points=77.0,28.5;77.1,28.5')).status, 502)
+})

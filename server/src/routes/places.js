@@ -7,10 +7,22 @@ export const point = z.object({ lat: z.coerce.number().min(-90).max(90), lng: z.
 export const place = point.extend({ name: z.string().trim().min(1, 'Choose a place').max(160) })
 export const stops = z.array(place).max(3, 'Add up to 3 stops').default([])
 
-async function ask(url) {
-  const res = await fetch(url, { signal: AbortSignal.timeout(8000) }).catch(() => null)
-  if (!res?.ok) fail(502, 'The map service isn’t responding. Try again in a moment.')
-  return res.json()
+// The free map services ask apps to say who they are. Unnamed requests from shared hosting can be refused.
+const headers = { 'User-Agent': `Saath/1.0 (${process.env.RENDER_EXTERNAL_URL ?? 'local development'})` }
+
+// Asks each address in turn, trying the first twice, because a sleeping server's first call is often slow.
+async function ask(...urls) {
+  for (const url of [urls[0], ...urls]) {
+    const started = Date.now()
+    try {
+      const res = await fetch(url, { headers, signal: AbortSignal.timeout(8000) })
+      if (res.ok) return await res.json()
+      console.error('Map service failed', new URL(url).host, res.status, `${Date.now() - started}ms`)
+    } catch (err) {
+      console.error('Map service failed', new URL(url).host, err.name, `${Date.now() - started}ms`)
+    }
+  }
+  fail(502, 'The map service isn’t responding. Try again in a moment.')
 }
 
 // Title and area are only for showing search results. The saved place keeps the full name.
@@ -22,8 +34,9 @@ function toPlace({ properties: p, geometry }) {
 
 // The road through every point in order: pickup, any stops, then drop.
 export async function getRoute(points) {
-  const url = `https://router.project-osrm.org/route/v1/driving/${points.map(({ lng, lat }) => `${lng},${lat}`).join(';')}?overview=full&geometries=geojson`
-  const [route] = (await ask(url)).routes ?? []
+  const path = `${points.map(({ lng, lat }) => `${lng},${lat}`).join(';')}?overview=full&geometries=geojson`
+  // OpenStreetMap Germany runs the same route service, so it stands in when the main one is busy.
+  const [route] = (await ask(`https://router.project-osrm.org/route/v1/driving/${path}`, `https://routing.openstreetmap.de/routed-car/route/v1/driving/${path}`)).routes ?? []
   if (!route) fail(400, 'We couldn’t find a road between those places')
   const line = route.geometry.coordinates
   return {
