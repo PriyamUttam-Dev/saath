@@ -1,10 +1,11 @@
+import { useQuery } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
-import { api, useGet } from './api.js'
+import { placeAt, searchPlaces } from './places.js'
 import { Icon } from './parts.jsx'
 import s from './app.module.css'
 
-// Type a place and pick it from the list below. Pickups can also use where you are now.
-export default function PlaceField({ label, place, onPick, canLocate, autoFocus }) {
+// Type a place and pick it from the list below, or use where you are now.
+export default function PlaceField({ label, place, onPick, autoFocus }) {
   const [typed, setTyped] = useState(null)
   const [query, setQuery] = useState('')
   const [open, setOpen] = useState(false)
@@ -15,7 +16,7 @@ export default function PlaceField({ label, place, onPick, canLocate, autoFocus 
     return () => clearTimeout(wait)
   }, [typed])
   useEffect(() => setTyped(null), [place])
-  const found = useGet(`/places/search?q=${encodeURIComponent(query)}`, { enabled: query.length > 2, staleTime: 'static' })
+  const found = useQuery({ queryKey: ['places', query], queryFn: () => searchPlaces(query), enabled: query.length > 2, staleTime: 'static' })
   const searching = typed?.trim().length > 2
 
   const pick = (option) => {
@@ -28,7 +29,7 @@ export default function PlaceField({ label, place, onPick, canLocate, autoFocus 
     setLocating(true)
     setError('')
     navigator.geolocation.getCurrentPosition(
-      ({ coords }) => api(`/places/at?lat=${coords.latitude}&lng=${coords.longitude}`).then(pick, (err) => setError(err.message)).finally(() => setLocating(false)),
+      ({ coords }) => placeAt(coords.latitude, coords.longitude).then(pick, (err) => setError(err.message)).finally(() => setLocating(false)),
       () => {
         setLocating(false)
         setError('Your browser didn’t share your location. Search for it instead.')
@@ -56,9 +57,9 @@ export default function PlaceField({ label, place, onPick, canLocate, autoFocus 
         <input value={typed ?? place?.name ?? ''} placeholder="Search for a place" autoComplete="off" autoFocus={autoFocus}
           onFocus={(event) => { setOpen(true); event.target.select() }} onChange={(event) => setTyped(event.target.value)} />
       </label>
-      {open && (searching || canLocate) && (
+      {open && (
         <ul aria-label={`Places for ${label}`} onMouseDown={(event) => event.preventDefault()}>
-          {canLocate && !searching && (
+          {!searching && (
             <li><button type="button" onClick={locate} disabled={locating}>
               <Icon name="locate" /><span><strong>{locating ? 'Finding you…' : 'Use where I am now'}</strong></span>
             </button></li>

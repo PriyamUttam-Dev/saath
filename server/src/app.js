@@ -23,7 +23,7 @@ if (PRODUCTION) app.set('trust proxy', 1)
 
 const MAPS = 'https://tiles.openfreemap.org'
 app.use(helmet({
-  contentSecurityPolicy: { directives: { connectSrc: ["'self'", MAPS], imgSrc: ["'self'", 'data:', 'blob:', MAPS], workerSrc: ["'self'", 'blob:'] } },
+  contentSecurityPolicy: { directives: { connectSrc: ["'self'", MAPS, 'https://photon.komoot.io'], imgSrc: ["'self'", 'data:', 'blob:', MAPS], workerSrc: ["'self'", 'blob:'] } },
 }))
 app.use(express.json())
 app.use(cookieParser())

@@ -45,7 +45,7 @@ export default function Rides() {
       </div>
       <div className={s.form}>
         <ol className={s.ends}>
-          <li><PlaceField label="Pickup" place={from} onPick={setFrom} canLocate autoFocus={!from} /></li>
+          <li><PlaceField label="Pickup" place={from} onPick={setFrom} autoFocus={!from} /></li>
           {canStop && stops.map((stop, i) => (
             <li key={stop.id} data-stop className={s.stop}>
               <PlaceField label={`Stop ${i + 1}`} place={stop.place} onPick={(place) => setStop(stop.id, place)} autoFocus={!stop.place} />
