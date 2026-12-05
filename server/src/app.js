@@ -51,6 +51,8 @@ if (PRODUCTION) {
   // One server for the site and the API. Any other address opens the site, which shows the right page.
   const site = fileURLToPath(new URL('../../client/dist', import.meta.url))
   app.use(express.static(site))
+  // An old tab asking for a file from an earlier version gets a clear 404, not the page.
+  app.use('/assets', (req, res) => res.sendStatus(404))
   app.get('/{*page}', (req, res) => res.sendFile('index.html', { root: site }))
 }
 app.use(onError)
