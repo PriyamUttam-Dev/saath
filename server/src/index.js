@@ -6,7 +6,13 @@ import { startRealtime } from './realtime.js'
 import { addSamplePeople } from './samples.js'
 
 // Laptops use their own database name, so sample people never mix with real ones on the live site.
-await mongoose.connect(process.env.MONGODB_URI, { dbName: process.env.MONGODB_DB || 'saath' })
+const dbName = process.env.MONGODB_DB || 'saath'
+// Test mode shows login codes and adds sample people, so it must never touch the live database.
+if (TEST_MODE && dbName === 'saath') {
+  console.error('Test mode can’t use the live database "saath". Set MONGODB_DB=saath-dev in .env.')
+  process.exit(1)
+}
+await mongoose.connect(process.env.MONGODB_URI, { dbName })
 console.log(`Database: ${mongoose.connection.host}/${mongoose.connection.name}`)
 // Wait for the unique indexes, which stop duplicate accounts and bookings.
 await Promise.all(Object.values(mongoose.models).map((model) => model.init()))

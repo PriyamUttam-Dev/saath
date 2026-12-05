@@ -61,6 +61,7 @@ Each stage is finished when the user has tried it and approved the commit.
 | Search for places, no map while booking; the map shows once a trip starts | Typing a place is quicker than tapping a map, and the map matters most on the way. Search (Photon) and routes (OSRM) stay free. |
 | Up to 3 stops in between | A ride only matches if it passes every stop in order. Cabs skip this, because each person already adds their own pickup. |
 | The saved commute is stored on the server | It works on your phone and laptop. Only you can see your home stop. |
+| Test mode refuses to start on the live database | A `.env` missing one line once put sample people and test trips on the live site. Laptops now default to `saath-dev` in `dev.env`. |
 | Live location only during a started trip, passed on and never stored | The driver and rider can find each other, with no record of where anyone went. A website can only share while the page is open; the phone app can do it in the background. |
 | Initials for real people, drawings only for samples | We don't ask for photos yet, and shouldn't guess what someone looks like |
 
