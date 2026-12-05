@@ -53,7 +53,7 @@ cabs.get('/', async (req, res) => {
 cabs.post('/', async (req, res) => {
   const { from, ...cab } = newCab.parse(req.body)
   if (!runsOn(cab, cab.date)) fail(400, 'Choose a time that hasn’t passed')
-  const { coordinates, km } = await getRoute(from, cab.to)
+  const { coordinates, km } = await getRoute([from, cab.to])
   if (km < 1) fail(400, 'Those places are too close together')
   await Cab.create({ ...cab, route: { coordinates }, host: req.user._id, members: [{ user: req.user._id, from }] })
   res.status(201).json({ ok: true })

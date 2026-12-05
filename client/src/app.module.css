@@ -107,21 +107,27 @@
 .road svg:nth-of-type(3) { animation-delay: .65s; }
 .road svg:nth-of-type(4) { animation-delay: .75s; }
 
-/* Rides: the form beside the map, or over it on phones */
-.split { display: grid; grid-template-columns: minmax(380px, 430px) 1fr; gap: 36px; width: min(1180px, 100% - 40px); margin: 30px auto 0; }
-.side h1 { margin-bottom: 16px; }
-.mapBox { position: sticky; top: 24px; height: calc(100vh - 130px); min-height: 420px; }
-.mapBox p { position: absolute; z-index: 1; top: 14px; left: 14px; padding: 8px 14px; border-radius: 12px; background: #fff; box-shadow: 0 2px 10px #10372e26; font-weight: 650; }
-.map { width: 100%; height: 100%; border-radius: 24px; background: var(--tint); overflow: hidden; }
-.ends { position: relative; display: grid; gap: 14px; padding-left: 34px; }
-.ends::before { content: ''; position: absolute; left: 6px; top: 54px; bottom: 24px; width: 4px; background: var(--pink); transform-origin: top; animation: grow .5s var(--ease); }
-.ends > div::before { content: ''; position: absolute; z-index: 1; left: -34px; bottom: 18px; width: 16px; height: 16px; border: 4px solid var(--pink); border-radius: 50%; background: #fff; }
-.ends > div:last-of-type::before { border-radius: 4px; background: var(--pink); }
-.place { position: relative; }
-.place ul { position: absolute; z-index: 5; inset: 100% 0 auto; margin-top: 6px; border-radius: 16px; background: #fff; box-shadow: 0 8px 30px #10372e33; overflow: hidden; animation: appear .15s; }
-.place li:not(:has(button)) { padding: 14px; }
-.app .place li button { justify-content: start; width: 100%; padding: 10px 14px; border-radius: 0; background: none; color: inherit; font-weight: 400; text-align: left; }
-.app .place li button:is(:hover, :focus-visible) { background: var(--tint); }
+/* Rides: pickup, any stops and drop joined by the route line */
+.ends { display: grid; gap: 14px; }
+.ends > * { position: relative; padding-left: 34px; }
+.ends > *::before { content: ''; position: absolute; z-index: 1; left: 0; top: 48px; width: 16px; height: 16px; border: 4px solid var(--pink); border-radius: 50%; background: #fff; animation: pop .3s var(--ease) both; }
+.ends > :last-child::before { border-radius: 4px; background: var(--pink); }
+.ends > [data-stop]::before { left: 2px; top: 50px; width: 12px; height: 12px; border-width: 3px; }
+.ends > :not(:last-child)::after { content: ''; position: absolute; left: 6px; top: 62px; bottom: -64px; width: 4px; background: var(--pink); transform-origin: top; animation: grow .4s var(--ease) both; }
+.stop { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 8px; }
+.stop > button { margin-top: 32px; }
+.app .add { justify-self: start; min-height: 44px; margin-left: 34px; padding: 0 14px 0 8px; background: none; color: var(--ink); }
+.app .add:hover { background: var(--tint); color: var(--ink); }
+.route { margin-top: 2px; color: var(--soft); }
+.map { width: 100%; height: 300px; margin-top: 14px; border-radius: 20px; background: var(--tint); overflow: hidden; animation: appear .4s; }
+.place ul { margin-top: 6px; padding: 4px 0; border-radius: 16px; background: #fff; box-shadow: 0 0 0 1px var(--line), 0 8px 24px #10372e1f; overflow: hidden; animation: rise .2s var(--ease); }
+.place li:not(:has(button)) { padding: 12px 14px; color: var(--soft); }
+.place li.bones { padding: 6px 14px; }
+.app .place li button { display: grid; grid-template-columns: 24px 1fr; justify-content: start; gap: 12px; width: 100%; min-height: 56px; padding: 8px 14px; border-radius: 0; background: none; color: inherit; font-weight: 400; text-align: left; }
+.app .place li button:is(:hover, :focus-visible) { background: var(--tint); color: inherit; }
+.app .place li button svg { color: var(--soft); }
+.place li span { display: grid; }
+.place li small { font-size: 14px; }
 
 /* Rides to choose from. The chosen one opens. */
 .ways { display: grid; gap: 4px; margin: 12px -14px 0; }
@@ -215,11 +221,6 @@ p.money { display: block; }
   .header nav b { position: absolute; top: 6px; left: calc(50% + 6px); }
   .header .bell { margin-left: auto; }
   .narrow { margin-top: 14px; }
-  .split { display: block; width: auto; margin: 0; }
-  .mapBox { position: relative; top: 0; height: 300px; min-height: 0; }
-  .map { border-radius: 0; }
-  .side { position: relative; z-index: 2; margin-top: -26px; padding: 24px 20px 0; border-radius: 26px 26px 0 0; background: #fff; }
-  .split { display: flex; flex-direction: column-reverse; }
   .chats { grid-template-columns: minmax(0, 1fr); margin-top: 14px; }
   .metrics { grid-template-columns: 1fr; }
   .pay img { display: none; }

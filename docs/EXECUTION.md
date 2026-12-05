@@ -56,6 +56,8 @@ Each stage is finished when the user has tried it and approved the commit.
 | Cabs are booked in Uber or Rapido, not inside Saath | Uber has to approve apps that book rides. We found no public Rapido API. |
 | Browser alerts instead of texts or emails | Free, with no daily limit of ours to manage |
 | Green and rani pink, with a route line joining people | Replaced truck art. Easier to use every day, and its own look rather than a copy of Uber or Rapido. |
+| Search for places, no map while booking; the map shows once a trip starts | Typing a place is quicker than tapping a map, and the map matters most on the way. Search (Photon) and routes (OSRM) stay free. |
+| Up to 3 stops in between | A ride only matches if it passes every stop in order. Cabs skip this, because each person already adds their own pickup. |
 | The saved commute is stored on the server | It works on your phone and laptop. Only you can see your home stop. |
 | Initials for real people, drawings only for samples | We don't ask for photos yet, and shouldn't guess what someone looks like |
 

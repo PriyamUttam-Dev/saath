@@ -6,7 +6,7 @@ import { fail } from '../http.js'
 import { Booking, hiddenFrom, Ride, Trip } from '../models.js'
 import { notify } from '../realtime.js'
 import { tell } from '../tell.js'
-import { place } from './places.js'
+import { place, stops as stopList } from './places.js'
 import { futureDay, runsOn } from './rides.js'
 
 const GOING = ['accepted', 'riding', 'completed']
@@ -66,13 +66,13 @@ bookings.get('/', async (req, res) => {
 })
 
 bookings.post('/', async (req, res) => {
-  const { rideId, from, to, date } = z.object({ rideId: z.string(), from: place, to: place, date: futureDay }).parse(req.body)
+  const { rideId, from, stops, to, date } = z.object({ rideId: z.string(), from: place, stops: stopList, to: place, date: futureDay }).parse(req.body)
   const ride = await Ride.findOne({ _id: rideId, active: true, driver: { $nin: [req.user._id, ...(await hiddenFrom(req.user))] } })
   // Worked out again here, so nobody can send their own fare.
-  const match = ride && runsOn(ride, date) && matchRide(ride, from, to)
+  const match = ride && runsOn(ride, date) && matchRide(ride, from, to, stops)
   if (!match) fail(404, 'That ride is no longer available')
   await Booking.create({
-    ride: ride._id, driver: ride.driver, rider: req.user._id, date, time: ride.time, from, to,
+    ride: ride._id, driver: ride.driver, rider: req.user._id, date, time: ride.time, from, stops, to,
     km: match.km, fare: match.fare, payment: match.fare ? 'due' : 'free', pin: String(randomInt(1000, 10000)),
   })
   await tell([ride.driver], `${req.user.name} asked for a seat`, '/trips')

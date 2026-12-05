@@ -1,12 +1,14 @@
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import { Link } from 'react-router'
 import { useGet } from '../api.js'
 import { formatDay, formatFare, formatTime, formatWork } from '../format.js'
 import { Bones, Action, Pay, Sample } from '../parts.jsx'
 import Face from '../Face.jsx'
 import { MyCabs } from './Cabs.jsx'
+import { routeOf } from './Rides.jsx'
 import s from '../app.module.css'
 
+const RouteMap = lazy(() => import('../RouteMap.jsx'))
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 const STEPS = { requested: 'Asked', accepted: 'Confirmed', riding: 'On the way', completed: 'Done' }
 
@@ -72,6 +74,7 @@ function Trip({ trip }) {
       <div>
         <h3>{trip.isRider ? `Ride with ${other.name}` : `${other.name} is riding with you`} <Sample person={other} /></h3>
         <p>{formatDay(trip.date)} at {formatTime(trip.time)}, {trip.from.name} to {trip.to.name}</p>
+        {trip.stops?.length > 0 && <p>Stops on the way: {trip.stops.map((stop) => stop.name).join('; ')}</p>}
         {other.role && <p>{formatWork(other)} <small>(not verified)</small></p>}
       </div>
       <b>{formatFare(trip.fare)}</b>
@@ -81,6 +84,7 @@ function Trip({ trip }) {
             {Object.entries(STEPS).map(([key, label], i) => <li key={key} aria-current={i === at ? 'step' : undefined} data-done={i <= at}>{label}</li>)}
           </ol>
         )}
+        {trip.status === 'riding' && <TripMap trip={trip} />}
         {trip.isRider && trip.status === 'accepted' && <p>Tell {other.name} this PIN when you get in: <strong className={s.plate}>{trip.pin}</strong></p>}
         <div className={s.actions}>
           {!trip.isRider && trip.status === 'requested' && [step('accept', 'Accept'), step('decline', 'Decline', { className: s.plain })]}
@@ -98,6 +102,17 @@ function Trip({ trip }) {
         {trip.fare > 0 && <Money trip={trip} other={other} step={step} />}
       </div>
     </li>
+  )
+}
+
+// The shared part of the drive, from the rider's pickup to their drop.
+function TripMap({ trip }) {
+  const points = [trip.from, ...(trip.stops ?? []), trip.to]
+  const route = useGet(routeOf(points), { staleTime: 'static' })
+  return (
+    <Suspense fallback={<div className={s.map} />}>
+      <RouteMap from={trip.from} stops={trip.stops} to={trip.to} route={route.data?.coordinates} />
+    </Suspense>
   )
 }
 

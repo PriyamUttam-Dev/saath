@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link, useLocation } from 'react-router'
 import { useGet, useMe, useSend } from '../api.js'
-import { addDays, formatDay, formatFare, formatTime, timeNow, today, weekday } from '../format.js'
+import { addDays, formatDay, formatFare, formatTime, formatWalk, timeNow, today, weekday } from '../format.js'
 import { Action, Bones, Button, Icon, Road, Sample } from '../parts.jsx'
 import PlaceField from '../PlaceField.jsx'
 import app from '../app.module.css'
@@ -135,7 +135,7 @@ function Leg({ title, from, to, date, time, dark, trips }) {
         <>
           <Road people={[best.driver]} />
           <p className={s.ends}><span>{from.name}</span><span>{to.name}</span></p>
-          <p><strong>{best.driver.name}</strong> <Sample person={best.driver} /> leaves at {formatTime(best.time)}. {best.match.walk} m walk, {formatFare(best.match.fare)}.</p>
+          <p><strong>{best.driver.name}</strong> <Sample person={best.driver} /> leaves at {formatTime(best.time)}. {formatWalk(best.match.walk)}, {formatFare(best.match.fare)}.</p>
           <Action to="/bookings" body={{ ...search, rideId: best._id }}>Ask for a seat</Action>
         </>
       ) : rides.data && (

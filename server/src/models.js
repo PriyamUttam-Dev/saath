@@ -58,6 +58,7 @@ export const Session = model('Session', session)
 const ride = new Schema({
   driver: ref('User'),
   from: place,
+  stops: [place],
   to: place,
   route: { type: { type: String, default: 'LineString' }, coordinates: [[Number]] },
   km: Number,
@@ -82,6 +83,7 @@ const booking = new Schema({
   date: String,
   time: String,
   from: place,
+  stops: [place],
   to: place,
   km: Number,
   fare: Number,

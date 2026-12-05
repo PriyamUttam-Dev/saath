@@ -35,11 +35,12 @@ export function locate(line, { lat, lng }) {
 
 export const distance = (a, b) => locate([[a.lng, a.lat], [a.lng, a.lat]], b).away
 
-// The part of a ride someone would take, or null if it doesn't pass both stops in the right order.
-export function matchRide(ride, from, to) {
-  const start = locate(ride.route.coordinates, from)
-  const end = locate(ride.route.coordinates, to)
-  if (start.away > MAX_WALK || end.away > MAX_WALK || end.along - start.along < 500) return null
+// The part of a ride someone would take, or null if it doesn't pass every stop in order.
+export function matchRide(ride, from, to, stops = []) {
+  const spots = [from, ...stops, to].map((spot) => locate(ride.route.coordinates, spot))
+  const [start, end] = [spots[0], spots.at(-1)]
+  if (spots.some((spot) => spot.away > MAX_WALK)) return null
+  if (spots.some((spot, i) => i && spot.along < spots[i - 1].along) || end.along - start.along < 500) return null
   const km = (end.along - start.along) / 1000
   return { km: Math.round(km * 10) / 10, fare: Math.round(km * ride.pricePerKm), walk: Math.round(start.away + end.away) }
 }

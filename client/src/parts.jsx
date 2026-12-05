@@ -16,6 +16,10 @@ const ICONS = {
   filter: 'M4 7h9M19 7h1M4 17h1M11 17h9M16 4v6M8 14v6',
   next: 'M9 5l7 7-7 7',
   out: 'M8 16L17 7M9 7h8v8',
+  pin: 'M12 21s-7-6-7-11a7 7 0 0 1 14 0c0 5-7 11-7 11zM12 12.5a2.5 2.5 0 1 0 0-5a2.5 2.5 0 0 0 0 5',
+  locate: 'M12 19a7 7 0 1 0 0-14a7 7 0 0 0 0 14M12 2v3M12 19v3M2 12h3M19 12h3M12 14a2 2 0 1 0 0-4a2 2 0 0 0 0 4',
+  plus: 'M12 5v14M5 12h14',
+  close: 'M6 6l12 12M18 6L6 18',
 }
 export const Icon = ({ name }) => (
   <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

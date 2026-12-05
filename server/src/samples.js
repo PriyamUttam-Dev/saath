@@ -41,11 +41,11 @@ export async function addSamplePeople() {
 }
 
 // Test mode only: what a sample ride or cab on this exact route needs, or null if there can't be one.
-async function sampleTrip({ from, to, date }, hidden) {
+async function sampleTrip({ from, stops = [], to, date }, hidden) {
   const [person] = await User.aggregate([{ $match: { isDemo: true, suspended: false, _id: { $nin: hidden } } }, { $sample: { size: 1 } }])
   const time = date > today() ? '09:00' : '23:59'
   if (!person || (date === today() && time <= timeNow())) return null
-  const { coordinates, km } = await getRoute(from, to)
+  const { coordinates, km } = await getRoute([from, ...stops, to])
   return km < 1 ? null : { person: person._id, km, to, date, time, route: { coordinates } }
 }
 
@@ -53,7 +53,7 @@ async function sampleTrip({ from, to, date }, hidden) {
 export async function addSampleRide(search, hidden) {
   const trip = await sampleTrip(search, hidden)
   const times = search.date > today() ? ['09:00', '18:30'] : [trip?.time]
-  if (trip) await Ride.create(times.map((time) => ({ ...trip, time, driver: trip.person, from: search.from, seats: 3, pricePerKm: 2 })))
+  if (trip) await Ride.create(times.map((time) => ({ ...trip, time, driver: trip.person, from: search.from, stops: search.stops, seats: 3, pricePerKm: 2 })))
 }
 
 export async function addSampleCab(search, hidden) {

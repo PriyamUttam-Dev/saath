@@ -1,16 +1,16 @@
 import { useQuery } from '@tanstack/react-query'
-import { lazy, Suspense, useState } from 'react'
+import { useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
-import { api, useGet, useMe, useSend } from '../api.js'
-import { formatFare, formatTime, formatWork, today } from '../format.js'
-import { Action, Bones, Button, Sample } from '../parts.jsx'
+import { useGet, useMe, useSend } from '../api.js'
+import { formatFare, formatTime, formatWalk, formatWork, today } from '../format.js'
+import { Action, Bones, Button, Icon, Sample } from '../parts.jsx'
 import Face from '../Face.jsx'
 import PlaceField from '../PlaceField.jsx'
 import { ShareCab } from './Cabs.jsx'
 import s from '../app.module.css'
 
-const RouteMap = lazy(() => import('../RouteMap.jsx'))
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+const MAX_STOPS = 3
 
 const MODES = {
   find: ['I need a seat', 'Find a ride', Find],
@@ -18,64 +18,51 @@ const MODES = {
   cab: ['Share a cab', 'Share a cab', ShareCab],
 }
 
+export const routeOf = (points) => `/places/route?points=${points.map(({ lng, lat }) => `${lng},${lat}`).join(';')}`
+
 export default function Rides() {
-  // The Commute page can open this with the stops and date filled in.
+  // The Commute page can open this with the places and date filled in.
   const { state } = useLocation()
   const [mode, setMode] = useState(MODES[state?.mode] ? state.mode : 'find')
   const [, title, Form] = MODES[mode]
   const [from, setFrom] = useState(state?.from ?? null)
   const [to, setTo] = useState(state?.to ?? null)
-  const [active, setActive] = useState('from')
-  const [error, setError] = useState('')
-  const route = useGet(
-    from && to && `/places/route?fromLat=${from.lat}&fromLng=${from.lng}&toLat=${to.lat}&toLng=${to.lng}`,
-    { enabled: Boolean(from && to), staleTime: 'static' },
-  )
-
-  const choose = (which, place) => {
-    setError('')
-    if (which === 'from') setFrom(place)
-    else setTo(place)
-    setActive(which === 'from' ? 'to' : 'from')
-  }
-  const chooseAt = async (which, { lat, lng }) => {
-    try {
-      choose(which, await api(`/places/at?lat=${lat}&lng=${lng}`))
-    } catch (err) {
-      setError(err.message)
-    }
-  }
-  const useMyLocation = () => navigator.geolocation.getCurrentPosition(
-    ({ coords }) => chooseAt('from', { lat: coords.latitude, lng: coords.longitude }),
-    () => setError('We couldn’t get your location. Search for it or tap the map.'),
-  )
+  // Each stop keeps its own id, so removing one in the middle doesn't mix up the others.
+  const [stops, setStops] = useState([])
+  const canStop = mode !== 'cab'
+  const chosen = canStop ? stops.map((stop) => stop.place).filter(Boolean) : []
+  const points = from && to && [from, ...chosen, to]
+  const route = useGet(points && routeOf(points), { enabled: Boolean(points), staleTime: 'static' })
+  const setStop = (id, place) => setStops(stops.map((stop) => (stop.id === id ? { ...stop, place } : stop)))
 
   return (
-    <div className={s.split}>
-      <section className={s.side}>
-        <h1>{title}</h1>
-        <div className={s.tabs}>
-          {Object.entries(MODES).map(([key, [label]]) => (
-            <button key={key} type="button" aria-pressed={mode === key} onClick={() => setMode(key)}>{label}</button>
-          ))}
-        </div>
-        <div className={s.form}>
-          <div className={s.ends}>
-            <PlaceField label="From" place={from} onFocus={() => setActive('from')} onPick={(place) => choose('from', place)} />
-            <PlaceField label="To" place={to} onFocus={() => setActive('to')} onPick={(place) => choose('to', place)} />
-          </div>
-          <button type="button" className={s.plain} onClick={useMyLocation}>Use my location as the pickup</button>
-          {(error || route.error) && <p className={s.error} role="alert">{error || route.error.message}</p>}
-          {route.data && <p className={s.lead}>{route.data.km} km, about {route.data.minutes} minutes without traffic</p>}
-        </div>
-        <Form from={from} to={to} km={route.data?.km} date={state?.date} />
-      </section>
-      <div className={s.mapBox}>
-        <p>Tap the map to set your {active === 'from' ? 'pickup' : 'drop'}</p>
-        <Suspense fallback={<div className={s.map} />}>
-          <RouteMap from={from} to={to} route={route.data?.coordinates} onPick={(spot) => chooseAt(active, spot)} />
-        </Suspense>
+    <div className={s.narrow}>
+      <h1>{title}</h1>
+      <div className={s.tabs} style={{ marginTop: 16 }}>
+        {Object.entries(MODES).map(([key, [label]]) => (
+          <button key={key} type="button" aria-pressed={mode === key} onClick={() => setMode(key)}>{label}</button>
+        ))}
       </div>
+      <div className={s.form}>
+        <ol className={s.ends}>
+          <li><PlaceField label="Pickup" place={from} onPick={setFrom} canLocate autoFocus={!from} /></li>
+          {canStop && stops.map((stop, i) => (
+            <li key={stop.id} data-stop className={s.stop}>
+              <PlaceField label={`Stop ${i + 1}`} place={stop.place} onPick={(place) => setStop(stop.id, place)} autoFocus={!stop.place} />
+              <button type="button" className={s.icon} aria-label={`Remove stop ${i + 1}`} onClick={() => setStops(stops.filter((one) => one.id !== stop.id))}><Icon name="close" /></button>
+            </li>
+          ))}
+          <li><PlaceField label="Drop" place={to} onPick={setTo} /></li>
+        </ol>
+        {canStop && stops.length < MAX_STOPS && (
+          <button type="button" className={s.add} onClick={() => setStops([...stops, { id: crypto.randomUUID(), place: null }])}>
+            <Icon name="plus" />Add a stop
+          </button>
+        )}
+        {route.error && <p className={s.error} role="alert">{route.error.message}</p>}
+        {route.data && <p className={s.route}>{route.data.km} km, about {route.data.minutes} minutes without traffic</p>}
+      </div>
+      <Form from={from} stops={chosen} to={to} km={route.data?.km} date={state?.date} />
     </div>
   )
 }
@@ -86,11 +73,11 @@ const SORTS = {
   walk: ['Less walking', (a, b) => a.match.walk - b.match.walk],
 }
 
-function Find({ from, to, date: wanted }) {
+function Find({ from, stops, to, date: wanted }) {
   const [date, setDate] = useState(wanted ?? today())
   const [sort, setSort] = useState('time')
   const [open, setOpen] = useState(null)
-  const search = { from, to, date }
+  const search = { from, stops, to, date }
   const rides = useQuery({ queryKey: ['/rides/search', search], enabled: Boolean(from && to && date) })
   const trips = useGet('/bookings')
   const asked = (ride) => trips.data?.some((trip) => trip.isRider && trip.active && trip.ride === ride._id && trip.date === date)
@@ -119,7 +106,7 @@ function Find({ from, to, date: wanted }) {
               <li key={ride._id} style={{ '--i': i }}>
                 <button type="button" aria-expanded={ride._id === chosen} onClick={() => setOpen(ride._id)}>
                   <strong>{formatTime(ride.time)}</strong>
-                  <span><strong>{ride.driver.name}’s car</strong><span>{ride.match.walk} m walk, {ride.seats === 1 ? '1 seat' : `${ride.seats} seats`} left</span></span>
+                  <span><strong>{ride.driver.name}’s car</strong><span>{formatWalk(ride.match.walk)}, {ride.seats === 1 ? '1 seat' : `${ride.seats} seats`} left</span></span>
                   <b>{formatFare(ride.match.fare)}</b>
                 </button>
                 {ride._id === chosen && (
@@ -142,7 +129,7 @@ function Find({ from, to, date: wanted }) {
   )
 }
 
-function Offer({ from, to, km }) {
+function Offer({ from, stops, to, km }) {
   const { data: me } = useMe()
   const send = useSend()
   const navigate = useNavigate()
@@ -153,7 +140,7 @@ function Offer({ from, to, km }) {
     event.preventDefault()
     const form = new FormData(event.currentTarget)
     const ride = {
-      from, to, time: form.get('time'), seats: form.get('seats'), pricePerKm: price,
+      from, stops, to, time: form.get('time'), seats: form.get('seats'), pricePerKm: price,
       ...(repeats ? { days: form.getAll('days').map(Number) } : { date: form.get('date') }),
     }
     send.mutate(['/rides', ride], { onSuccess: () => navigate('/trips') })

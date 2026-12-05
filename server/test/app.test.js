@@ -77,6 +77,12 @@ test('search finds rides going the right way and works out the fare', async () =
   assert.equal(found.driver.phone, undefined)
   const back = await rider('/rides/search', { from: B, to: A, date: tomorrow })
   assert.equal(back.data.length, 0)
+  // Stops must be on the way, in order.
+  const via = (lng) => ({ name: 'Stop', lat: 28.5, lng })
+  const search = (list) => rider('/rides/search', { from: A, stops: list, to: B, date: tomorrow })
+  assert.equal((await search([via(77.03)])).data.find((r) => r._id === String(ride._id))?.match.fare, 29)
+  assert.equal((await search([via(77.07), via(77.03)])).data.some((r) => r._id === String(ride._id)), false)
+  assert.equal((await search([1, 2, 3, 4].map(() => via(77.03)))).status, 400)
 })
 
 test('only one of 20 people gets the last seat', async () => {
