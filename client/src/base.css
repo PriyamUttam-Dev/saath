@@ -4,6 +4,9 @@
   --ink: #10372e; --soft: #4d665f; --line: #d5dfdb; --edge: #718981; --tint: #eaf2ee;
   --pink: #c8145c; --pink-deep: #a30f4a; --pink-tint: #fde6ef; --route: #ff6ba3; --warn: #f3dfae;
   --ease: cubic-bezier(.16, 1, .3, 1);
+  /* Room for the status bar and gesture bar in the apps. Browsers support env(); the Android app also sets --safe-area-inset-*, which older WebViews need. Both are 0 in a desktop browser. */
+  --top: max(env(safe-area-inset-top), var(--safe-area-inset-top, 0px));
+  --bottom: max(env(safe-area-inset-bottom), var(--safe-area-inset-bottom, 0px));
   accent-color: var(--pink); caret-color: var(--pink);
 }
 ::selection { background: var(--pink); color: #fff; }

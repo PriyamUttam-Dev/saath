@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Saath's route line with three stops, sized to Android's safe zone for adaptive icons. Drawn on @color/ic_launcher_background. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="1024"
+    android:viewportHeight="1024">
+    <group android:translateX="164" android:translateY="164" android:scaleX="0.68" android:scaleY="0.68">
+        <path android:pathData="M232,760 C400,760 380,520 512,512 S640,264 792,264" android:strokeColor="#C8145C" android:strokeWidth="72" android:strokeLineCap="round" />
+        <path android:pathData="M174,760 a58,58 0 1,0 116,0 a58,58 0 1,0 -116,0 M454,512 a58,58 0 1,0 116,0 a58,58 0 1,0 -116,0 M734,264 a58,58 0 1,0 116,0 a58,58 0 1,0 -116,0" android:fillColor="#FFFFFF" android:strokeColor="#C8145C" android:strokeWidth="28" />
+    </group>
+</vector>

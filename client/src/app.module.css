@@ -63,7 +63,7 @@
 
 /* Header, with the menu at the bottom on phones */
 /* The safe-area inset clears the status bar in the iPhone app, where the page runs under it. It is 0 in a browser. */
-.header { display: flex; align-items: center; gap: 8px; height: calc(74px + env(safe-area-inset-top)); padding: env(safe-area-inset-top) max(20px, (100% - 1180px) / 2) 0; border-bottom: 1px solid var(--line); background: #fff; }
+.header { display: flex; align-items: center; gap: 8px; height: calc(74px + var(--top)); padding: var(--top) max(20px, (100% - 1180px) / 2) 0; border-bottom: 1px solid var(--line); background: #fff; }
 .app .brand { color: var(--pink); font: 800 38px/1 'Anek Devanagari Variable', sans-serif; text-decoration: none; transform: translateY(3px); }
 .header nav { display: flex; gap: 4px; margin: 0 auto 0 18px; }
 .header nav a { position: relative; display: flex; align-items: center; gap: 7px; min-height: 46px; padding: 0 11px; text-decoration: none; }
@@ -236,10 +236,10 @@ p.money { display: block; }
 .metrics td { font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; }
 
 @media (max-width: 860px) {
-  .app { padding-bottom: calc(110px + env(safe-area-inset-bottom)); }
+  .app { padding-bottom: calc(110px + var(--bottom)); }
   .app h1 { font-size: 30px; }
   .header { height: 66px; border: 0; }
-  .header nav { position: fixed; z-index: 10; inset: auto 0 0; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 0; margin: 0; padding-bottom: env(safe-area-inset-bottom); border-top: 1px solid var(--line); background: #fff; }
+  .header nav { position: fixed; z-index: 10; inset: auto 0 0; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 0; margin: 0; padding-bottom: var(--bottom); border-top: 1px solid var(--line); background: #fff; }
   .header nav a { flex-direction: column; justify-content: center; gap: 2px; min-height: 70px; padding: 0; color: var(--soft); font-size: 14px; }
   .header nav a[aria-current] { color: var(--pink); }
   .header nav svg { display: block; }
@@ -248,7 +248,7 @@ p.money { display: block; }
   .header nav + .bell { margin-left: auto; }
   .narrow { margin-top: 14px; }
   .chats { grid-template-columns: minmax(0, 1fr); margin-top: 14px; }
-  .call { right: 16px; bottom: calc(82px + env(safe-area-inset-bottom)); }
+  .call { right: 16px; bottom: calc(82px + var(--bottom)); }
   .metrics { grid-template-columns: 1fr; }
   .pay img { display: none; }
   .chats[data-open=true] > section:first-child, .chats[data-open=false] > .empty { display: none; }
@@ -312,7 +312,7 @@ p.money { display: block; }
 .summary:hover strong { text-decoration: underline; }
 
 /* A notification popping up on an open page */
-.popup { position: fixed; z-index: 40; top: calc(12px + env(safe-area-inset-top)); left: 50%; display: flex; gap: 6px; width: min(460px, 100% - 24px); padding: 6px; border-radius: 20px; background: var(--ink); color: #fff; box-shadow: 0 12px 40px #10372e59; transform: translateX(-50%); animation: drop .35s var(--ease); }
+.popup { position: fixed; z-index: 40; top: calc(12px + var(--top)); left: 50%; display: flex; gap: 6px; width: min(460px, 100% - 24px); padding: 6px; border-radius: 20px; background: var(--ink); color: #fff; box-shadow: 0 12px 40px #10372e59; transform: translateX(-50%); animation: drop .35s var(--ease); }
 .app .popup > button:first-child { flex: 1; justify-content: start; gap: 12px; min-height: 52px; padding: 6px 12px; background: none; color: #fff; font-weight: 650; text-align: left; }
 .app .popup > button:first-child:hover { background: #ffffff1a; }
 .popup svg { flex: none; color: var(--route); }

@@ -5,7 +5,7 @@
 
 .hero { display: flex; flex-direction: column; min-height: min(100svh, 860px); padding: 0 max(24px, (100% - 1120px) / 2); background: var(--ink); color: #fff; }
 .hero :focus-visible { box-shadow: 0 0 0 2px var(--ink); outline-color: var(--route); }
-.header { display: flex; align-items: center; gap: 10px; padding: calc(22px + env(safe-area-inset-top)) 0 22px; }
+.header { display: flex; align-items: center; gap: 10px; padding: calc(22px + var(--top)) 0 22px; }
 .brand { margin-right: auto; color: var(--route); font: 800 42px/1 'Anek Devanagari Variable', sans-serif; }
 .page .quiet { background: none; }
 .page .quiet:hover { background: #ffffff1a; }
@@ -55,7 +55,7 @@
 .how footer { display: flex; flex-wrap: wrap; align-items: center; gap: 24px; padding-top: 10px; }
 .how footer a { color: var(--ink); font-weight: 650; text-underline-offset: 4px; }
 
-.login { display: grid; place-items: start center; padding: 24px 20px 60px; }
+.login { display: grid; place-items: start center; padding: calc(24px + var(--top)) 20px calc(60px + var(--bottom)); }
 .login form { display: grid; gap: 16px; width: min(440px, 100%); animation: rise .35s var(--ease); }
 .login form > button:first-child { margin: 0 0 10px -4px; }
 .step { color: var(--pink-deep); font-weight: 700; }
