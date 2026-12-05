@@ -25,18 +25,19 @@ Each stage is finished when the user has tried it and approved the commit.
 
 `render.yaml` holds the hosting setup. The site and API run as one service.
 
-1. Move the database to MongoDB Atlas, and allow Render's IP addresses there
-2. Set up Brevo for login emails, because Render's free plan blocks Gmail's normal sending
-3. Create the Render service and fill in the values it asks for
-4. Replace the free map services with Ola Maps before promoting it widely
+1. Move the database to MongoDB Atlas. Done: laptops use the `saath-dev` database, the live site uses `saath`.
+2. Set up Brevo for login emails, because Render's free plan blocks Gmail's normal sending. Done: a real code reached the inbox.
+3. Create the Render service and fill in the values it asks for. Don't set `MONGODB_DB` there.
+4. Add the domain in Render, then authenticate it in Brevo and send from an address on it
+5. Replace the free map services with Ola Maps before promoting it widely
 
 ## Accounts needed
 
 | Account | For | Needed by |
 |---|---|---|
 | Gmail | Login codes on your laptop | Now |
-| Brevo | Login codes on the live site | Before publishing |
-| MongoDB Atlas | Database | Before publishing |
+| Brevo | Login codes on the live site | Done |
+| MongoDB Atlas | Database | Done |
 | Ola Maps | Maps and routes | Before publishing |
 | Render | Hosting | Before publishing |
 
@@ -50,6 +51,7 @@ Each stage is finished when the user has tried it and approved the commit.
 | One repo for the site and API | One place to run, test and deploy |
 | Login and profile before anything else | People should know who they're riding with |
 | Our own login codes, emailed from Gmail | Free, and the codes stay in our database. Text messages cost money. |
+| A Brevo key that can only send email, with IP blocking off | Render has no fixed address to allow. A narrow key limits the harm if it leaks. |
 | People search for any workplace instead of picking from a list | Nobody is left out, and the map position shows who is nearby |
 | Local database, test mode and free map services for now | Everything can be tried before any accounts are set up |
 | Features are stops on a road after login | New people can see what to do next, and every stop stays open |
