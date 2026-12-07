@@ -48,8 +48,10 @@ app.use('/api/resumes', resumes)
 app.use('/api/admin', requireAdmin, admin)
 app.get('/api/calls/ice', iceServers)
 
-// The Android app. It sits outside the site files, so the app never packs a copy of itself.
-app.use('/downloads', express.static(fileURLToPath(new URL('../../downloads', import.meta.url))))
+// The Android app lives on GitHub Releases, so each new version doesn't add 30 MB to the repository.
+// The site keeps linking here, so old links keep working and always get the newest release.
+export const APK = 'https://github.com/PriyamUttam-Dev/saath/releases/latest/download/saath.apk'
+app.get('/downloads/saath.apk', (req, res) => res.redirect(302, APK))
 app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }))
 if (PRODUCTION) {
   // One server for the site and the API. Any other address opens the site, which shows the right page.

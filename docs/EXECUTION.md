@@ -21,6 +21,7 @@ Each stage is finished when the user has tried it and approved the commit.
 | Added | Edit offered rides and cabs, see who's coming, easier times, shared cabs planned together, matching on the route within 1 km | A cab fills, the group sets a pickup, compares prices and books | Ready to try |
 | Added | Simpler app: Home, Rides, Network, Profile; full profiles with 8 named links and shared resumes; intents; notification popups; calls fixed | A new person finds a ride or a person to meet in their first visit | Ready to try |
 | Added | iPhone app (then Android) | It opens on an iPhone and passes App Store review | iPhone app builds and runs in the Simulator. Android builds a signed APK (2.2 MB) and Play Store bundle (2.6 MB). Android alerts while closed are built (Firebase), and need a Firebase project to switch on. Shipping needs an Apple Developer account and a Play Console account. |
+| Added | React Native phone app (Expo): native screens for rides, cabs, network, chats and alerts | It installs over the first app and a ride can be booked from it | Signed APK built (32.6 MB, Android 7 or newer), published on GitHub Releases and linked from the home page. Needs trying on a phone. Voice calls, resume upload and links stay on the website for now. |
 | Week 3 | Security: SOS alerts, trip tracking, work email badge, location check | An SOS works on your phone | Trip tracking ready to try. The rest isn't built. |
 
 **Don't invite strangers to ride together before the security stage is finished.**
@@ -86,6 +87,8 @@ Each stage is finished when the user has tried it and approved the commit.
 | No day tabs, and the commute is one trip | Home shows the next day you make your trip. A commute is any place to any place at one time, not home to office and back. Other trips are in Rides. Commute days default to weekdays. |
 | Resumes stay private unless shared | Only people you ask can open it, unless you turn on showing it on your profile. |
 | Call setup messages are handled in order | Connection details arrived before the call itself and were dropped, so calls never connected on the live site. |
+| The phone app is React Native (Expo), not the site in a shell | Native maps, navigation and alerts, and a better chance with Apple. The server and API stay the same; the app logs in with tokens in secure storage instead of cookies. The website stays as the landing page and the app for iPhones and laptops. |
+| The Android app is downloaded from GitHub Releases | A 32.6 MB file committed for every version would grow the repository each time. The site's link redirects to the newest release, so links never change. |
 | Initials for real people, drawings only for samples | We don't ask for photos yet, and shouldn't guess what someone looks like |
 
 ## After launch

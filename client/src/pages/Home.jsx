@@ -91,9 +91,9 @@ function GetApp() {
       <h2 id="apps">Take Saath with you</h2>
       <div>
         <h3>Android</h3>
-        <p>Saath on your home screen, with your live location on trips and voice calls.</p>
+        <p>The Saath app: maps of every trip, live location near pickup, and alerts for requests, messages and rides even when it’s closed.</p>
         <a className={s.download} href="/downloads/saath.apk" download><Icon name="download" />Download for Android</a>
-        <small>APK, 2.8 MB. Android 8 or newer. Your phone will ask you to allow the install.</small>
+        <small>APK, 32.6 MB. Android 7 or newer. Your phone will ask you to allow the install.</small>
       </div>
       <div>
         <h3>iPhone</h3>

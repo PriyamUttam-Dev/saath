@@ -25,7 +25,7 @@ Share the ride to work, and meet people from other companies near your workplace
 
 ## Tech stack
 
-React, Vite, TanStack Query and MapLibre. Node.js, Express, Socket.IO and MongoDB.
+React, Vite, TanStack Query and MapLibre. Node.js, Express, Socket.IO and MongoDB. The phone app is React Native with Expo.
 
 ## Run it locally
 
@@ -57,6 +57,34 @@ By default the app uses a local database. To use [Atlas](https://www.mongodb.com
 
 `render.yaml` sets up [Render](https://render.com). Create a Blueprint from this repo, fill in the values it asks for, and allow Render's IP addresses in Atlas. Render's free plan blocks normal email sending, so login codes go through [Brevo](https://www.brevo.com). Give Brevo a key that can only send transactional email, verify `GMAIL_USER` as a sender, and leave Brevo's IP blocking off, because Render has no fixed address.
 
+## Phone app (React Native)
+
+`mobile/` is the Android app, built with [Expo](https://expo.dev) (React Native) in JavaScript. Every screen is native; it talks to the live API at https://saath.sbs with tokens instead of cookies. iOS comes from the same code later.
+
+It needs the same Android SDK as below and Java 21 (Temurin): React Native's Gradle can't read newer Java, and `npm run apk` picks 21 with `/usr/libexec/java_home -v 21`. `mobile/google-services.json` (a copy of the Firebase file, git-ignored) turns on alerts while the app is closed. Release builds are signed with the Play upload key in `client/android` (see below). Then:
+
+```bash
+cd mobile && npm install
+```
+
+```bash
+npm run apk
+```
+
+This generates `mobile/android` (git-ignored, made from `app.json` and `mobile/plugins`) and writes the signed APK to `mobile/android/app/build/outputs/apk/release/app-release.apk`. It's built for phone processors only (arm64 and armv7), compressed and shrunk: 32.6 MB, Android 7 or newer. It uses the same package name, `com.saath.app`, with a higher version code, so it installs over the first app.
+
+### Releasing a new version
+
+The APK lives on [GitHub Releases](https://github.com/PriyamUttam-Dev/saath/releases), not in the repository, so each version doesn't add 30 MB to its history. The site's `/downloads/saath.apk` (linked from the home page and Profile) redirects to the newest release. To publish one, raise `version` and `android.versionCode` in `mobile/app.json`, then:
+
+```bash
+cd mobile && npm run release
+```
+
+It builds the APK and creates a release named `v<version>` with `saath.apk` attached, using the `gh` command line signed in to GitHub. Add notes with `npm run release -- "What changed"`.
+
+To work on it with live reload, build a development app once with `npx expo run:android`, then `npx expo start`.
+
 ## iPhone app
 
 `client/ios` is a [Capacitor](https://capacitorjs.com) app that opens the live site. It needs Xcode from the Mac App Store, with:
@@ -73,15 +101,15 @@ npm run ios
 
 The app loads https://saath-kc8n.onrender.com, so web changes reach it once they're deployed. To publish it, you need an Apple Developer account. The icon and splash screen come from `client/resources`.
 
-## Android app
+## Android app (first version)
 
-`client/android` is the same Capacitor app for Android. It needs the Android SDK (Android Studio, or just the command-line tools with platform-tools, `platforms;android-37.0` and `build-tools;37.0.0`) and a JDK. Put `sdk.dir=/path/to/sdk` in `client/android/local.properties` (git-ignored) or set `ANDROID_HOME`. Then:
+`client/android` is the first Android app: the Capacitor shell that opens the live site. The React Native app above replaces it, with the same signing key. It needs the Android SDK (Android Studio, or just the command-line tools with platform-tools, `platforms;android-37.0` and `build-tools;37.0.0`) and a JDK. Put `sdk.dir=/path/to/sdk` in `client/android/local.properties` (git-ignored) or set `ANDROID_HOME`. Then:
 
 ```bash
 npm run android:release
 ```
 
-It also copies the APK to `downloads/saath.apk`, which the site offers at `/downloads/saath.apk` (the home page and Profile link to it). Commit that file to update the download. This writes a signed APK to share (`client/android/app/build/outputs/apk/release/`) and a bundle for the Play Store (`client/android/app/build/outputs/bundle/release/app-release.aab`). Release builds are signed with the upload key in `client/android/saath-upload.jks`, whose passwords are in `client/android/keystore.properties`. Both stay off git: back them up, because Play needs the same key for every update.
+This writes a signed APK to share (`client/android/app/build/outputs/apk/release/`) and a bundle for the Play Store (`client/android/app/build/outputs/bundle/release/app-release.aab`). Release builds are signed with the upload key in `client/android/saath-upload.jks`, whose passwords are in `client/android/keystore.properties`. Both stay off git: back them up, because Play needs the same key for every update.
 
 ### Alerts while the Android app is closed
 

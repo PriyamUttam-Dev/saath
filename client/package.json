@@ -7,7 +7,7 @@
     "build": "vite build",
     "ios": "vite build && cap sync ios && cap open ios",
     "android": "vite build && cap sync android && cap open android",
-    "android:release": "vite build && cap sync android && cd android && ./gradlew assembleRelease bundleRelease && cp app/build/outputs/apk/release/app-release.apk ../../downloads/saath.apk"
+    "android:release": "vite build && cap sync android && cd android && ./gradlew assembleRelease bundleRelease"
   },
   "dependencies": {
     "@capacitor/android": "^9.1.0",

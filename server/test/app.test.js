@@ -667,3 +667,9 @@ test('the phone app logs in with tokens instead of cookies, renews them, and log
   assert.equal((await app('/logout', { refresh: renewed.data.refresh })).status, 200)
   assert.equal((await app('/login/refresh', { refresh: renewed.data.refresh })).status, 401)
 })
+
+test('the Android download sends people to the newest GitHub release', async () => {
+  const res = await fetch(base.replace(/\/api$/, '/downloads/saath.apk'), { redirect: 'manual' })
+  assert.equal(res.status, 302)
+  assert.equal(res.headers.get('location'), 'https://github.com/PriyamUttam-Dev/saath/releases/latest/download/saath.apk')
+})
