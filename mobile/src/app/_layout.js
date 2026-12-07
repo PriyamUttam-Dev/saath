@@ -62,7 +62,8 @@ function Screens({ loggedIn }) {
 
   return (
     <>
-      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: color.white }, animation: 'slide_from_right' }}>
+      {/* Signed-in screens read your profile, so none open until it has loaded. */}
+      {ready && <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: color.white }, animation: 'slide_from_right' }}>
         <Stack.Protected guard={!signedIn}>
           <Stack.Screen name="welcome" />
           <Stack.Screen name="login" />
@@ -84,7 +85,7 @@ function Screens({ loggedIn }) {
           <Stack.Screen name="notifications" />
           <Stack.Screen name="edit" />
         </Stack.Protected>
-      </Stack>
+      </Stack>}
       {signedIn && named && <LoggedIn />}
       {!opened && <Opening ready={ready} onDone={() => setOpened(true)} />}
     </>

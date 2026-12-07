@@ -7,7 +7,7 @@ import { Icon } from '../../ui.js'
 const TABS = { index: ['Home', 'home'], rides: ['Rides', 'trips'], network: ['Network', 'people'], profile: ['Profile', 'you'] }
 
 // Four places to go, like the website. The pink pill shows where you are.
-function Bar({ state, navigation }) {
+function Bar({ state, navigateToTab }) {
   const { bottom } = useSafeAreaInsets()
   return (
     <View style={[s.bar, { paddingBottom: bottom, height: 72 + bottom }]} accessibilityRole="tablist">
@@ -16,7 +16,7 @@ function Bar({ state, navigation }) {
         const on = state.index === i
         return (
           <Pressable key={route.key} accessibilityRole="tab" accessibilityState={{ selected: on }} style={s.tab}
-            onPress={() => !on && navigation.navigate(route.name)}>
+            onPress={() => !on && navigateToTab(route.key)}>
             <View style={[s.pill, on && { backgroundColor: color.pinkTint }]}>
               <Icon name={icon} size={22} stroke={on ? color.pink : color.soft} width={on ? 2.2 : 2} />
             </View>

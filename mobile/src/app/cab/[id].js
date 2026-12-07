@@ -34,7 +34,7 @@ export default function SharedCab() {
   const { host, isHost, members, seats, booked, cancelled } = cab
   const open = !booked && !cancelled
   const full = members.length >= seats
-  const best = cab.quotes?.toSorted((a, b) => a.fare - b.fare)[0]
+  const best = cab.quotes?.slice().sort((a, b) => a.fare - b.fare)[0]
   const done = [full || booked, Boolean(cab.meet) || booked, Boolean(best) || booked, booked]
 
   return (
@@ -135,7 +135,7 @@ function Prices({ cab, open, me }) {
   const send = useSend()
   const [app, setApp] = useState('Uber')
   const [fare, setFare] = useState('')
-  const quotes = (cab.quotes ?? []).toSorted((a, b) => a.fare - b.fare)
+  const quotes = (cab.quotes ?? []).slice().sort((a, b) => a.fare - b.fare)
   const people = cab.members.length
   const who = (id) => (id === me._id ? 'you' : cab.members.find((member) => member.user._id === id)?.user.name ?? 'someone who left')
   return (

@@ -25,13 +25,13 @@ export default function Choose() {
   const cabs = useQuery({ queryKey: ['/cabs/search', search] })
   const closest = (a, b) => Math.abs(minutes(a.time) - minutes(trip.time)) - Math.abs(minutes(b.time) - minutes(trip.time))
   const options = mode === 'find'
-    ? rides.data?.toSorted(closest).map((ride) => ({
+    ? rides.data?.slice().sort(closest).map((ride) => ({
       id: ride._id, person: ride.driver, title: `${ride.driver.name.split(' ')[0]} · leaves ${formatTime(ride.time)}`,
       detail: `${formatWalk(ride.match.walk)} · ${ride.seats === 1 ? '1 seat' : `${ride.seats} seats`} left`,
       price: formatFare(ride.match.fare), note: 'a seat', cta: `Ask ${ride.driver.name.split(' ')[0]} for a seat`,
       send: ['/bookings', { ...search, stops: [], rideId: ride._id }],
     }))
-    : cabs.data?.toSorted(closest).map((cab) => ({
+    : cabs.data?.slice().sort(closest).map((cab) => ({
       id: cab._id, cab: true, title: `${vehicle(cab.seats)} · leaves ${formatTime(cab.time)}`,
       detail: `${cab.joined} of ${cab.seats} joined · ${cab.meet ? `meets at ${short(cab.meet)}` : `from ${short(cab.from)}`}`,
       price: 'Split', note: 'the fare', cta: 'Join the shared cab',

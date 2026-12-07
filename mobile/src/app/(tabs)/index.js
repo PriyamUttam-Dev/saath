@@ -107,7 +107,7 @@ function Commute({ next }) {
   const search = { from: next.from, to: next.to, date: next.date }
   const rides = useQuery({ queryKey: ['/rides/search', search] })
   const near = rides.data?.filter((ride) => Math.abs(minutes(ride.time) - minutes(next.time)) <= 60)
-  const best = near?.toSorted((a, b) => Math.abs(minutes(a.time) - minutes(next.time)) - Math.abs(minutes(b.time) - minutes(next.time)))[0]
+  const best = near?.slice().sort((a, b) => Math.abs(minutes(a.time) - minutes(next.time)) - Math.abs(minutes(b.time) - minutes(next.time)))[0]
   return (
     <Pressable accessibilityRole="button" style={s.commute}
       onPress={() => router.push({ pathname: '/choose', params: { trip: asParam({ ...search, time: next.time, mode: 'find' }) } })}>
