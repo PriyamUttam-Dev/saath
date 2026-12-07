@@ -1,7 +1,7 @@
 import { Router } from 'express'
 import rateLimit, { ipKeyGenerator } from 'express-rate-limit'
 import { z } from 'zod'
-import { endSession, startSession, TEST_MODE } from '../auth.js'
+import { endSession, fromApp, refreshApp, startSession, TEST_MODE } from '../auth.js'
 import { checkCode, sendCode, useUpCode, WAIT_SECONDS } from '../codes.js'
 import { fail } from '../http.js'
 import { User } from '../models.js'
@@ -42,11 +42,16 @@ login.post('/login', limit, async (req, res) => {
 
   // Step 4: delete the code so it can't be used again, then log them in.
   await useUpCode(address)
-  await startSession(res, user._id)
-  res.json({ ok: true })
+  res.json({ ok: true, ...(await startSession(res, user._id, fromApp(req))) })
 })
 
 // Step 5 runs on every private request: requireUser in auth.js.
+// The app trades its refresh token for a new pair here when its access token runs out.
+login.post('/login/refresh', limit, async (req, res) => {
+  const tokens = await refreshApp(req.body?.refresh)
+  if (!tokens) fail(401, 'Log in to continue')
+  res.json(tokens)
+})
 
 // Step 6: log out.
 login.post('/logout', async (req, res) => {

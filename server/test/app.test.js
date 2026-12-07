@@ -635,3 +635,35 @@ test('people on a ride or shared cab are reminded once, a few minutes before it 
   // The ride half an hour away isn't due yet, but the cab is.
   assert.deepEqual(await texts(other), [`Your shared cab leaves at ${later(2)}, in a few minutes`])
 })
+
+test('the phone app logs in with tokens instead of cookies, renews them, and logs out', async () => {
+  const app = (path, body, token, method = body ? 'POST' : 'GET') => fetch(base + path, {
+    method, body: body && JSON.stringify(body),
+    headers: { 'X-Saath-Client': 'app', ...(body && { 'Content-Type': 'application/json' }), ...(token && { Authorization: `Bearer ${token}` }) },
+  }).then(async (res) => ({ status: res.status, cookies: res.headers.getSetCookie(), data: await res.json() }))
+  const email = `app${nextPhone++}@test.com`
+  const { testCode } = (await app('/login/code', { email })).data
+  const joined = await app('/login', { email, code: testCode, signup: true })
+  assert.equal(joined.status, 200)
+  assert.deepEqual(joined.cookies, [])
+  const { access, refresh } = joined.data
+  assert.ok(access && refresh)
+
+  assert.equal((await app('/me', null, access)).status, 200)
+  assert.equal((await app('/me', null, 'not-a-token')).status, 401)
+
+  // A refresh token gives a new pair once. The old one then only works for a moment, for requests sent together.
+  const renewed = await app('/login/refresh', { refresh })
+  assert.equal(renewed.status, 200)
+  assert.notEqual(renewed.data.refresh, refresh)
+  assert.equal((await app('/me', null, renewed.data.access)).status, 200)
+  assert.equal((await app('/login/refresh', { refresh: 'made-up' })).status, 401)
+
+  // The live connection takes the token too.
+  const socket = io(base.replace('/api', ''), { path: '/api/live', auth: { token: renewed.data.access }, transports: ['websocket'] })
+  await new Promise((done, failed) => socket.once('connect', done).once('connect_error', failed))
+  socket.disconnect()
+
+  assert.equal((await app('/logout', { refresh: renewed.data.refresh })).status, 200)
+  assert.equal((await app('/login/refresh', { refresh: renewed.data.refresh })).status, 401)
+})

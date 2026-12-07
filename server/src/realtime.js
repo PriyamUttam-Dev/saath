@@ -16,7 +16,9 @@ export function startRealtime(server) {
   io = new Server(server, { path: '/api/live' })
   io.use((socket, next) => {
     cookieParser()(socket.request, {}, () => {
-      socket.data.userId = readAccess(socket.request.cookies.access)
+      // The app sends its token when it connects; browsers send their cookie.
+      const token = socket.handshake.auth?.token
+      socket.data.userId = readAccess(typeof token === 'string' ? token : socket.request.cookies.access)
       next(socket.data.userId ? undefined : new Error('Log in to continue'))
     })
   })
